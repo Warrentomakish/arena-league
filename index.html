@@ -26,6 +26,31 @@ button,input,select{font:inherit}button{cursor:pointer}.shell{max-width:1160px;m
 .matchday{margin:18px 0 6px;color:var(--lime);font-weight:900;letter-spacing:.12em;font-size:11px}.pending{border:1px solid #725c2d;background:#2d291b;border-radius:11px;padding:12px;margin:9px 0}.score{font-size:19px;font-weight:900}.empty{padding:20px;text-align:center;color:var(--muted)}.footer{padding:24px 0;color:var(--muted);font-size:11px;text-align:center}
 .authbox{max-width:440px;margin:20px auto}.small{font-size:11px}.prize{padding:11px 0;border-bottom:1px solid var(--line)}.prize:last-child{border:0}
 @media(max-width:760px){.shell{padding:12px}.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.hero{padding:21px}.top .pill{font-size:9px}}
+
+/* Arena League stadium refresh */
+:root{--bg:#071b16;--panel:#102b22;--panel2:#174333;--line:#28634a;--text:#f4fff7;--muted:#b4cfc0;--lime:#c9ff45;--gold:#ffd166;--red:#ff8075}
+body{background:radial-gradient(ellipse at 50% -18%,#397d50 0,transparent 42%),linear-gradient(180deg,#09271c,#06140f 72%);background-attachment:fixed}
+.shell{max-width:1200px}
+.top{padding:8px 2px}.crest{border-radius:50%;background:linear-gradient(145deg,#e5ff74,#8fdb30);box-shadow:0 0 24px #b9f36b55}
+.hero{position:relative;overflow:hidden;min-height:245px;background:linear-gradient(100deg,#123e2aee,#0b241bed),repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 55px);border:1px solid #4b9b61;box-shadow:0 18px 50px #0006}
+.hero:after{content:'⚽';position:absolute;right:5%;top:8%;font-size:clamp(100px,22vw,220px);opacity:.09;transform:rotate(-18deg);pointer-events:none}
+.hero h1{text-shadow:0 5px 25px #0008}.eyebrow{color:var(--lime)}
+.stat,.card{background:linear-gradient(145deg,#143a2c,#0d261e);border-color:#2c674b;box-shadow:0 10px 28px #0003}
+.stat{border-top:3px solid #9be44c}.stat strong{color:#e8ffb8}
+.nav{scrollbar-width:thin}.nav button{background:#102b22;border-color:#34714f}.nav button.active,.btn.primary{background:linear-gradient(135deg,#d8ff65,#91dc35);box-shadow:0 5px 18px #a7e94a33;color:#142315}
+.btn{transition:transform .15s,filter .15s}.btn:hover,.nav button:hover{filter:brightness(1.15);transform:translateY(-1px)}
+.tag,.pill{background:#193e2d;border-color:#568d50;color:#d7ff83}
+.matchday{margin-top:22px;padding:10px 13px;border-radius:9px;background:linear-gradient(90deg,#245c37,#163a2b);border-left:4px solid var(--lime);color:#e6ffb9}
+.fixture{padding:14px 10px;border-radius:10px;margin:5px 0;background:#ffffff05;border:1px solid transparent}
+.fixture:hover{background:#ffffff0b;border-color:#34714f}
+.vs{background:#234733;color:#dfff9d;border-color:#568c53;font-weight:900}
+th{color:#c7e4d1}tbody tr:nth-child(odd){background:#ffffff06}
+.pending{background:#392f18;border-color:#8b7136}.notice{background:#183e2a;border:1px solid #3e8654}
+.field input,.field select{background:#081d15;border-color:#36704e}
+.footer{letter-spacing:.1em}
+.release-panel{border:1px solid #6b9e48;background:linear-gradient(135deg,#1c492e,#10281d);border-radius:15px;padding:16px;margin:0 0 14px}
+.release-panel h2{color:#e7ffb4}.release-status{color:#d7f6a4;font-size:13px}
+@media(max-width:600px){.hero{min-height:215px}.hero:after{right:-8%;top:20%;font-size:125px}.hero h1{font-size:39px}.stats{gap:8px}.stat{padding:12px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -42,7 +67,7 @@ button,input,select{font:inherit}button{cursor:pointer}.shell{max-width:1160px;m
 const players=['Odero','Ice','Emba','Bali','Collins','Musk','Mikey','Manucho','Isaac','Munga','Karacter','Jeff','Lameck','Clem','Dante','Iannoh'];
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rounds=(()=>{let a=[...players],out=[];for(let r=0;r<15;r++){let games=[];for(let i=0;i<8;i++)games.push({round:r+1,home:r%2?a[15-i]:a[i],away:r%2?a[i]:a[15-i]});out.push(games);a=[a[0],a[15],...a.slice(1,15)];}return out;})();
-let supabaseClient=null, session=null, profile=null, roster=[], fixtures=[], reports=[], standings=[], registrationStatus={registered_count:0,registration_open:true}, tab='overview', busy=false;
+let supabaseClient=null, session=null, profile=null, roster=[], fixtures=[], reports=[], standings=[], registrationStatus={registered_count:0,registration_open:true}, currentMatchday=1, tab='overview', busy=false;
 function notice(msg,kind='notice'){return `<div class="${kind}">${esc(msg)}</div>`}
 function setBadge(){ $('#sessionBadge').textContent=session?(profile?.role==='admin'?'● ADMIN: DOBLER':'● SIGNED IN'):'● SEASON 01';}
 async function init(){
@@ -57,16 +82,17 @@ async function init(){
 }
 async function loadData(){
  if(!supabaseClient)return;
- const [pr,fr,mr,sr,rr,reg]=await Promise.all([
+ const [pr,fr,mr,sr,rr,reg,settings]=await Promise.all([
   supabaseClient.from('league_players').select('*').order('player_id'),
   supabaseClient.from('fixtures').select('*').order('matchday').order('fixture_id'),
   supabaseClient.from('match_reports').select('*').order('created_at',{ascending:false}),
   supabaseClient.from('arena_standings').select('*').order('points',{ascending:false}).order('goal_difference',{ascending:false}).order('goals_for',{ascending:false}),
   session?supabaseClient.from('profiles').select('user_id,player_id,role').eq('user_id',session.user.id).maybeSingle():Promise.resolve({data:null,error:null}),
-  supabaseClient.rpc('arena_registration_status')
+  supabaseClient.rpc('arena_registration_status'),
+  supabaseClient.from('arena_settings').select('current_matchday').eq('setting_id',1).single()
  ]);
- for(const x of [pr,fr,mr,sr,rr,reg])if(x.error)throw x.error;
- registrationStatus=reg.data||registrationStatus;
+ for(const x of [pr,fr,mr,sr,rr,reg,settings])if(x.error)throw x.error;
+ registrationStatus=reg.data||registrationStatus;currentMatchday=settings.data?.current_matchday||1;
  roster=pr.data||[];fixtures=fr.data||[];reports=mr.data||[];standings=sr.data||[];profile=rr.data||null;setBadge();
 }
 function playerName(id){return roster.find(p=>p.player_id===id)?.username||'Unknown'}
@@ -74,9 +100,9 @@ function matchReport(f){return reports.find(r=>r.fixture_id===f.fixture_id)}
 function fixtureLine(f){let r=matchReport(f);return `<div class="fixture"><div class="team"><b>${esc(playerName(f.home_player_id))}</b></div><div class="vs">${r?`${r.home_score} – ${r.away_score}`:'VS'}</div><div class="team"><b>${esc(playerName(f.away_player_id))}</b></div></div>`}
 function tableHTML(){return `<div class="card"><h2>Official league table</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Player</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${standings.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.username)}</td><td class="num">${p.played}</td><td class="num">${p.wins}</td><td class="num">${p.draws}</td><td class="num">${p.losses}</td><td class="num">${p.goals_for}</td><td class="num">${p.goals_against}</td><td class="num">${p.goal_difference}</td><td class="num"><b>${p.points}</b></td></tr>`).join('')}</tbody></table></div><p class="muted">Only opponent-confirmed or admin-approved results count. Win 3 · Draw 1 · Loss 0.</p></div>`}
 function prizeHTML(){return `<div class="card"><div class="eyebrow">SEASON 01 REWARDS</div><h2>Prize ladder</h2><h1 style="font-size:40px;margin:0;color:var(--lime)">KSh 20,000</h1><p class="muted">TOTAL PRIZE POOL</p><div class="prize row"><span>🥇 Champion</span><b>KSh 12,000</b></div><div class="prize row"><span>🥈 Runner-up</span><b>KSh 5,000</b></div><div class="prize row"><span>🥉 Third place</span><b>KSh 3,000</b></div></div>`}
-function overview(){let confirmed=reports.filter(r=>['confirmed','admin_approved'].includes(r.status)).length,pending=reports.filter(r=>r.status==='pending').length,done=fixtures.find(f=>!['confirmed','admin_approved'].includes(matchReport(f)?.status));let md=done?.matchday||15;
+function overview(){let confirmed=reports.filter(r=>['confirmed','admin_approved'].includes(r.status)).length,pending=reports.filter(r=>r.status==='pending').length;let md=currentMatchday;
 return `<div class="grid"><div class="card"><div class="row"><h2>Competition overview</h2><span class="tag">ROUND-ROBIN</span></div><p class="muted">Every player faces every other player once. Eight fixtures per matchday.</p><div class="row"><b>Current matchday</b><b>${confirmed===120?'Season complete':`Matchday ${md} / 15`}</b></div><div style="height:7px;background:#263d30;border-radius:8px;margin:10px 0 16px"><div style="height:7px;width:${confirmed/120*100}%;background:var(--lime);border-radius:8px"></div></div><div class="row"><span class="muted">Confirmed results</span><b>${confirmed} / 120</b></div><div class="row"><span class="muted">Awaiting confirmation</span><b>${pending}</b></div><h2 style="margin-top:20px">Registered players</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:7px">${roster.map((p,i)=>`<div class="muted">${String(i+1).padStart(2,'0')} · ${esc(p.username)}</div>`).join('')}</div></div><div style="display:grid;gap:14px">${prizeHTML()}<div class="card"><h2>League rules</h2><p>Win = 3 points<br>Draw = 1 point<br>Loss = 0 points</p><p class="muted">Both players can report a score. The opponent must confirm it before it enters the official table.</p></div></div></div>`}
-function fixturesHTML(){return `<div class="card"><div class="row"><h2>Season fixtures</h2><span class="tag">${fixtures.length} FIXTURES</span></div>${Array.from({length:15},(_,i)=>{let list=fixtures.filter(f=>f.matchday===i+1);return `<div class="matchday">MATCHDAY ${i+1}</div>${list.map(fixtureLine).join('')}`}).join('')}</div>`}
+function fixturesHTML(){let admin=profile?.role==='admin';let days=admin?Array.from({length:15},(_,i)=>i+1):[currentMatchday];return `<div class="card"><div class="row"><h2>${admin?'Season fixtures':'Released fixtures'}</h2><span class="tag">${fixtures.length} VISIBLE</span></div>${days.map(day=>{let list=fixtures.filter(f=>f.matchday===day);return `<div class="matchday">MATCHDAY ${day}${!admin&&day===currentMatchday?' · NOW PLAYING':''}</div>${list.length?list.map(fixtureLine).join(''):'<div class="empty">No fixtures available for this matchday.</div>'}`}).join('')}</div>`}
 function accountHTML(){
  if(session)return `<div class="authbox card"><h2>Account</h2><p>Signed in as <b>${esc(session.user.email)}</b></p><p class="muted">${profile?.role==='admin'?'Administrator account · not a competitor':`Player: ${esc(playerName(profile?.player_id))}`}</p><button class="btn" id="logout">Log out</button></div>`;
  const closed=!registrationStatus.registration_open || registrationStatus.registered_count>=16;
@@ -90,8 +116,8 @@ let pending=reports.filter(r=>r.status==='pending'&&fixtures.some(f=>f.fixture_i
 let form=isPlayer?`<div class="card"><h2>Submit a result</h2><form id="resultForm"><div class="field"><label>Your fixture</label><select name="fixture" required>${fixtures.filter(f=>(f.home_player_id===myId||f.away_player_id===myId)&&!matchReport(f)).map(f=>`<option value="${f.fixture_id}">MD ${f.matchday}: ${esc(playerName(f.home_player_id))} vs ${esc(playerName(f.away_player_id))}</option>`).join('')}</select></div><div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label>Home score</label><input name="home_score" type="number" min="0" max="99" required></div><div class="field"><label>Away score</label><input name="away_score" type="number" min="0" max="99" required></div></div><button class="btn primary">Submit for opponent confirmation</button></form></div>`:'';
 return `<div class="grid">${form||'<div class="card"><h2>Results</h2><p class="muted">Administrators review disputed scores from the Admin tab.</p></div>'}<div class="card"><h2>Results awaiting your confirmation</h2>${pending.length?pending.map(r=>{let f=fixtures.find(x=>x.fixture_id===r.fixture_id);return `<div class="pending"><b>${esc(playerName(f.home_player_id))} ${r.home_score} – ${r.away_score} ${esc(playerName(f.away_player_id))}</b><p class="muted">Matchday ${f.matchday}</p><div class="actions"><button class="btn primary small" data-action="confirm" data-id="${r.report_id}">Confirm</button><button class="btn small" data-action="dispute" data-id="${r.report_id}">Dispute</button></div></div>`}).join(''):'<div class="empty">No pending results for your fixtures.</div>'}</div></div>`}
 function adminHTML(){if(!session||profile?.role!=='admin')return `<div class="card">${notice('Administrator access only. Sign in with the dobler admin account.','warning')}</div>`;
-let queue=reports.filter(r=>['pending','disputed'].includes(r.status));
-return `<div class="grid"><div class="card"><h2>Administrator dashboard</h2><div class="row"><span>Registered competitors</span><b>${roster.length}</b></div><div class="row"><span>Fixtures</span><b>${fixtures.length}</b></div><div class="row"><span>Reports awaiting review</span><b>${queue.length}</b></div><p class="muted">Signed in as ${esc(session.user.email)} · dobler</p><button class="btn" id="refresh">Refresh league data</button></div><div class="card"><h2>Review results and disputes</h2>${queue.length?queue.map(r=>{let f=fixtures.find(x=>x.fixture_id===r.fixture_id);return `<div class="pending"><div class="row"><b>${esc(playerName(f.home_player_id))} ${r.home_score} – ${r.away_score} ${esc(playerName(f.away_player_id))}</b><span class="tag">${esc(r.status)}</span></div><p class="muted">Matchday ${f.matchday} · Report ID ${r.report_id}</p><div class="actions"><button class="btn primary small" data-action="approve" data-id="${r.report_id}">Approve result</button><button class="btn small" data-action="reject" data-id="${r.report_id}">Reject report</button></div></div>`}).join(''):'<div class="empty">No reports need review.</div>'}</div></div>`}
+let queue=reports.filter(r=>['pending','disputed'].includes(r.status));let dayReports=reports.filter(r=>fixtures.some(f=>f.fixture_id===r.fixture_id&&f.matchday===currentMatchday)&&['confirmed','admin_approved'].includes(r.status)).length;let canRelease=currentMatchday<15&&dayReports===8;
+return `<div class="release-panel"><div class="row"><h2>Fixture release control</h2><span class="tag">ADMIN ONLY</span></div><p class="release-status">Currently released: Matchday ${currentMatchday} of 15 · ${dayReports}/8 results completed</p><p class="muted">Players can only see and report results for the released matchday. Release the next matchday after all eight results are confirmed or approved.</p><div class="actions"><button class="btn primary" id="releaseNext" ${canRelease?'':'disabled'}>${currentMatchday===15?'All matchdays released':`Release Matchday ${currentMatchday+1}`}</button></div>${currentMatchday<15&&!canRelease?'<p class="muted small">Complete all 8 results for this matchday to unlock the next release.</p>':''}</div><div class="grid"><div class="card"><h2>Administrator dashboard</h2><div class="row"><span>Registered competitors</span><b>${roster.length}</b></div><div class="row"><span>Fixtures</span><b>${fixtures.length}</b></div><div class="row"><span>Reports awaiting review</span><b>${queue.length}</b></div><p class="muted">Signed in as ${esc(session.user.email)} · dobler</p><button class="btn" id="refresh">Refresh league data</button></div><div class="card"><h2>Review results and disputes</h2>${queue.length?queue.map(r=>{let f=fixtures.find(x=>x.fixture_id===r.fixture_id);return `<div class="pending"><div class="row"><b>${esc(playerName(f.home_player_id))} ${r.home_score} – ${r.away_score} ${esc(playerName(f.away_player_id))}</b><span class="tag">${esc(r.status)}</span></div><p class="muted">Matchday ${f.matchday} · Report ID ${r.report_id}</p><div class="actions"><button class="btn primary small" data-action="approve" data-id="${r.report_id}">Approve result</button><button class="btn small" data-action="reject" data-id="${r.report_id}">Reject report</button></div></div>`}).join(''):'<div class="empty">No reports need review.</div>'}</div></div>`}
 function render(){setBadge();let c=$('#content');if(tab==='overview')c.innerHTML=overview();else if(tab==='table')c.innerHTML=tableHTML();else if(tab==='fixtures')c.innerHTML=fixturesHTML();else if(tab==='results')c.innerHTML=resultsHTML();else if(tab==='prizes')c.innerHTML=prizeHTML();else if(tab==='account')c.innerHTML=accountHTML();else if(tab==='admin')c.innerHTML=adminHTML();}
 async function act(fn){if(busy)return;busy=true;try{await fn();await loadData();render()}catch(e){alert(e.message||String(e))}finally{busy=false}}
 $('#nav').addEventListener('click',e=>{let b=e.target.closest('button[data-tab]');if(b){tab=b.dataset.tab;render()}});
@@ -103,6 +129,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('click',async e=>{
  if(e.target.id==='logout'){await act(async()=>{let {error}=await supabaseClient.auth.signOut();if(error)throw error;profile=null;});}
  if(e.target.id==='refresh'){await act(async()=>{});}
+ if(e.target.id==='releaseNext'){if(!confirm(`Release Matchday ${currentMatchday+1} to all players?`))return;await act(async()=>{let {data,error}=await supabaseClient.rpc('release_next_arena_matchday');if(error)throw error;alert(`Matchday ${data} is now released.`);});}
  const b=e.target.closest('button[data-action]');if(!b)return;const id=Number(b.dataset.id),action=b.dataset.action;
  await act(async()=>{
   let response;
