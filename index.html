@@ -73,7 +73,38 @@ body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,
 .field input,.field select{background:#10182b;border-color:#536181}
 .notice{background:#183d3b;border-color:#4a9b8a}.pending{background:#49351f;border-color:#b17c42}
 @media(max-width:600px){.hero{min-height:280px;background-position:58% center}.hero:after{right:-5%;top:24%;font-size:130px}.release-panel{padding:15px}}
-.welcome-banner{margin:0 0 14px;padding:18px 20px;border:1px solid #8d789c;border-radius:16px;background:linear-gradient(110deg,rgba(91,54,88,.96),rgba(31,43,72,.96));box-shadow:0 12px 30px #0005}.welcome-banner h2{font-size:clamp(22px,5vw,30px);margin:3px 0;color:#ffe4a8}.welcome-banner p{margin:0;color:#d5d9ec;font-size:13px}.welcome-kicker{font-size:10px;font-weight:900;letter-spacing:.17em;color:#ffbd83}.announcement-compose{margin-bottom:14px;border-color:#a77aa7;background:linear-gradient(125deg,rgba(63,40,70,.97),rgba(24,34,61,.98))}.announcement-compose h2{color:#ffe1a3}.announcement-compose textarea{width:100%;resize:vertical;background:#10182b;color:var(--text);border:1px solid #536181;border-radius:9px;padding:11px;font:inherit}.announce-send{width:100%;min-height:52px;white-space:normal}.announcement-card{padding:16px 4px;border-bottom:1px solid var(--line)}.announcement-card:last-child{border-bottom:0}.announcement-card h3{font-size:18px;margin:10px 0 5px;color:#ffe1a3}.announcement-card p{white-space:pre-wrap;margin:0;color:#e3e7f4;line-height:1.65}.announcement-card .row{flex-wrap:wrap;gap:6px}</style>
+.welcome-banner{margin:0 0 14px;padding:18px 20px;border:1px solid #8d789c;border-radius:16px;background:linear-gradient(110deg,rgba(91,54,88,.96),rgba(31,43,72,.96));box-shadow:0 12px 30px #0005}.welcome-banner h2{font-size:clamp(22px,5vw,30px);margin:3px 0;color:#ffe4a8}.welcome-banner p{margin:0;color:#d5d9ec;font-size:13px}.welcome-kicker{font-size:10px;font-weight:900;letter-spacing:.17em;color:#ffbd83}.announcement-compose{margin-bottom:14px;border-color:#a77aa7;background:linear-gradient(125deg,rgba(63,40,70,.97),rgba(24,34,61,.98))}.announcement-compose h2{color:#ffe1a3}.announcement-compose textarea{width:100%;resize:vertical;background:#10182b;color:var(--text);border:1px solid #536181;border-radius:9px;padding:11px;font:inherit}.announce-send{width:100%;min-height:52px;white-space:normal}.announcement-card{padding:16px 4px;border-bottom:1px solid var(--line)}.announcement-card:last-child{border-bottom:0}.announcement-card h3{font-size:18px;margin:10px 0 5px;color:#ffe1a3}.announcement-card p{white-space:pre-wrap;margin:0;color:#e3e7f4;line-height:1.65}.announcement-card .row{flex-wrap:wrap;gap:6px}
+/* Guest standings: compact, full-width mobile table */
+.guest-standings-card{background:#fff!important;color:#172033!important;border:1px solid #dce3ed!important;box-shadow:0 12px 30px #0002!important}
+.guest-standings-card h2{color:#172033}
+.guest-standings-card>.muted,.guest-standings-card>p.muted{color:#64748b}
+.guest-standings-wrap{width:100%;overflow:visible}
+.guest-standings-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff;color:#172033;border-radius:10px;overflow:hidden}
+.guest-standings-table th,.guest-standings-table td{white-space:normal;overflow-wrap:anywhere;text-align:center;padding:8px 3px;border-bottom:1px solid #e7edf4;font-variant-numeric:tabular-nums}
+.guest-standings-table thead{background:#eaf0f7;color:#526176}
+.guest-standings-table th{font-size:10px;letter-spacing:0;text-transform:uppercase}
+.guest-standings-table tbody tr:nth-child(odd){background:#fff}
+.guest-standings-table tbody tr:nth-child(even){background:#f2f7fc}
+.guest-standings-table tbody tr:first-child{background:#fff8e8}
+.guest-standings-table td{font-size:12px;color:#253247}
+.guest-standings-table th:first-child,.guest-standings-table td:first-child{width:8%}
+.guest-standings-table th:nth-child(2),.guest-standings-table td:nth-child(2){width:25%;text-align:left}
+.guest-standings-table .rank-cell span{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:7px;background:#e3edf9;color:#31577e;font-weight:900}
+.guest-standings-table tbody tr:first-child .rank-cell span{background:#ffe4a8;color:#79520a}
+.guest-standings-table .player-cell{font-weight:800;overflow-wrap:anywhere}
+.guest-standings-table .points-cell{font-weight:900;color:#17643e}
+.guest-standings-card .btn{background:#172033;color:#fff;border-color:#172033}
+@media(max-width:420px){
+ .guest-standings-card{padding:11px!important}
+ .guest-standings-card h2{font-size:16px}
+ .guest-standings-card .tag{font-size:8px;padding:4px 6px}
+ .guest-standings-table th,.guest-standings-table td{padding:7px 1px}
+ .guest-standings-table th{font-size:8px}
+ .guest-standings-table td{font-size:10px}
+ .guest-standings-table th:nth-child(2),.guest-standings-table td:nth-child(2){width:25%}
+ .guest-standings-table .rank-cell span{width:18px;height:18px;border-radius:6px}
+}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
 </head>
@@ -142,7 +173,7 @@ function accountHTML(){
  if(closed)return guest+login+`<div class="notice authbox">Season 1 registration is closed. All 16 player accounts have been registered. Please log in.</div>`;
  return guest+login+`<hr style="border-color:var(--line);margin:16px 0"><div class="authbox card"><h2>Player registration</h2><p class="muted">${registrationStatus.registered_count} of 16 player accounts registered.</p><form id="signupForm"><div class="field"><label>Email address</label><input name="email" type="email" autocomplete="email" required></div><div class="field"><label>Password</label><input name="password" type="password" minlength="8" autocomplete="new-password" required></div><div class="field"><label>Gaming username</label><select name="username" required><option value="">Choose your gaming username</option>${roster.map(p=>`<option value="${esc(p.username)}">${esc(p.username)}</option>`).join('')}</select></div><div class="field"><label>Private registration code</label><input name="registration_code" type="text" autocomplete="off" required></div><button class="btn">Create player account</button></form><p class="muted small">Each invitation code is single-use and belongs to one gaming username.</p></div>`;
 }
-function guestStandingsHTML(){return `<div class="card"><div class="row"><h2>Current league standings</h2><span class="tag">PUBLIC VIEW</span></div><p class="muted">Official standings based only on confirmed or admin-approved results.</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Player</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${standings.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.username)}</td><td class="num">${p.played}</td><td class="num">${p.wins}</td><td class="num">${p.draws}</td><td class="num">${p.losses}</td><td class="num">${p.goals_for}</td><td class="num">${p.goals_against}</td><td class="num">${p.goal_difference}</td><td class="num"><b>${p.points}</b></td></tr>`).join('')}</tbody></table></div><p class="muted">Win 3 points · Draw 1 point · Loss 0 points</p><button class="btn" id="guestBack">Back to Account</button></div>`}
+function guestStandingsHTML(){return `<div class="card guest-standings-card"><div class="row"><h2>Current league standings</h2><span class="tag">PUBLIC VIEW</span></div><p class="muted">Official standings based only on confirmed or admin-approved results.</p><div class="guest-standings-wrap"><table class="guest-standings-table"><thead><tr><th>#</th><th>Player</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${standings.map((p,i)=>`<tr><td class="rank-cell"><span>${i+1}</span></td><td class="player-cell">${esc(p.username)}</td><td class="num">${p.played}</td><td class="num">${p.wins}</td><td class="num">${p.draws}</td><td class="num">${p.losses}</td><td class="num">${p.goals_for}</td><td class="num">${p.goals_against}</td><td class="num">${p.goal_difference}</td><td class="num points-cell"><b>${p.points}</b></td></tr>`).join('')}</tbody></table></div><p class="muted">Win 3 points · Draw 1 point · Loss 0 points</p><button class="btn" id="guestBack">Back to Account</button></div>`}
 function resultsHTML(){if(!session||!profile)return `<div class="card">${notice('Please log in first to submit or confirm match results.','warning')}</div>`;
 let myId=profile.player_id, isPlayer=profile.role==='player'&&myId!==null;
 let pending=reports.filter(r=>r.status==='pending'&&fixtures.some(f=>f.fixture_id===r.fixture_id&&(f.home_player_id===myId||f.away_player_id===myId))&&r.reporter_id!==session.user.id);
