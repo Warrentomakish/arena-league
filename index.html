@@ -170,7 +170,7 @@ body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,
 const players=['Odero','Ice','Emba','Bali','Collins','Musk','Mikey','Manucho','Isaac','Munga','Karacter','Jeff','Lameck','Clem','Dante','Iannoh'];
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rounds=(()=>{let a=[...players],out=[];for(let r=0;r<15;r++){let games=[];for(let i=0;i<8;i++)games.push({round:r+1,home:r%2?a[15-i]:a[i],away:r%2?a[i]:a[15-i]});out.push(games);a=[a[0],a[15],...a.slice(1,15)];}return out;})();
-let supabaseClient=null, session=null, profile=null, guestAccess=false, rulesPdfAvailable=false, rulesPdfUrl=null, roster=[], fixtures=[], reports=[], resultEvents=[], standings=[], announcements=[], registrationStatus={registered_count:0,registration_open:true}, currentMatchday=1, tab='overview', busy=false;
+let supabaseClient=null, session=null, profile=null, guestAccess=false, rulesPdfAvailable=false, rulesPdfUrl=null, rulesPdfMime=null, roster=[], fixtures=[], reports=[], resultEvents=[], standings=[], announcements=[], registrationStatus={registered_count:0,registration_open:true}, currentMatchday=1, tab='overview', busy=false;
 function notice(msg,kind='notice'){return `<div class="${kind}">${esc(msg)}</div>`}
 function setBadge(){ $('#sessionBadge').textContent=session?(profile?.role==='admin'?'● ADMIN: DOBLER':'● SIGNED IN'):'● SEASON 01';}
 async function init(){
@@ -215,12 +215,18 @@ function tableHTML(){return `<div class="card player-standings-card"><div class=
 function prizeHTML(){return `<div class="card"><div class="eyebrow">SEASON 01 REWARDS</div><h2>Prize ladder</h2><h1 style="font-size:40px;margin:0;color:var(--lime)">KSh 20,000</h1><p class="muted">TOTAL PRIZE POOL</p><div class="prize row"><span>🥇 Champion</span><b>KSh 12,000</b></div><div class="prize row"><span>🥈 Runner-up</span><b>KSh 5,000</b></div><div class="prize row"><span>🥉 Third place</span><b>KSh 3,000</b></div></div>`}
 function rulesHTML(){
  const isAdmin=session&&profile?.role==='admin';
- const controls=isAdmin?'<div class="card pdf-admin-tools"><h3>Administrator PDF controls</h3><form id="rulesPdfForm"><div class="field"><label for="rulesPdfFile">SELECT LEAGUE RULES PDF</label><input id="rulesPdfFile" type="file" name="rules_pdf" accept=".pdf,application/pdf,application/x-pdf" required><small id="rulesPdfSelection" class="muted">No file selected.</small></div><button class="btn primary" id="uploadRulesPdf" type="submit">Upload / Replace PDF</button><p id="rulesPdfUploadStatus" class="muted small" aria-live="polite"></p></form>'+(rulesPdfAvailable?'<button class="btn" id="deleteRulesPdf" style="margin-top:10px">Delete current PDF</button>':'')+'</div>':'';
- const viewer=rulesPdfAvailable&&rulesPdfUrl?'<section class="card pdf-viewer-card"><iframe class="rules-pdf-frame" title="Arena League rules PDF" src="'+esc(rulesPdfUrl)+'#toolbar=0&navpanes=0&scrollbar=1&view=FitH" loading="lazy" referrerpolicy="no-referrer"></iframe></section>':'<div class="card"><p class="muted">No rules have been updated yet.</p></div>';
+ const controls=isAdmin?'<div class="card pdf-admin-tools"><h3>Administrator PDF controls</h3><form id="rulesPdfForm"><div class="field"><label for="rulesPdfFile">SELECT LEAGUE RULES PDF</label><input id="rulesPdfFile" type="file" name="rules_pdf" accept="*/*" required><small id="rulesPdfSelection" class="muted">Tap Choose file and select a PDF, Word document, or image (maximum 20 MB).</small></div><button class="btn primary" id="uploadRulesPdf" type="submit">Upload / Replace PDF</button><p id="rulesPdfUploadStatus" class="muted small" aria-live="polite"></p></form>'+(rulesPdfAvailable?'<button class="btn" id="deleteRulesPdf" style="margin-top:10px">Delete current PDF</button>':'')+'</div>':'';
+ let preview='';
+ if(rulesPdfAvailable&&rulesPdfUrl){
+  if(rulesPdfMime==='application/pdf')preview='<iframe class="rules-pdf-frame" title="Arena League rules document" src="'+esc(rulesPdfUrl)+'#toolbar=0&navpanes=0&scrollbar=1&view=FitH" loading="lazy" referrerpolicy="no-referrer"></iframe>';
+  else if(rulesPdfMime?.startsWith('image/'))preview='<img src="'+esc(rulesPdfUrl)+'" alt="League rules image" style="display:block;max-width:100%;max-height:78vh;margin:auto;object-fit:contain;border-radius:10px">';
+  else preview='<p class="muted">The document has been uploaded. Use the link below to open it.</p><a class="btn primary" href="'+esc(rulesPdfUrl)+'" target="_blank" rel="noopener">Open Word document</a>';
+ }
+ const viewer=rulesPdfAvailable&&rulesPdfUrl?'<section class="card pdf-viewer-card">'+preview+'</section>':'<div class="card"><p class="muted">No rules have been updated yet.</p></div>';
  return controls+viewer;
 }
 async function refreshRulesPdf(){
- rulesPdfAvailable=false;rulesPdfUrl=null;
+ rulesPdfAvailable=false;rulesPdfUrl=null;rulesPdfMime=null;
  const {data,error}=await supabaseClient.storage.from('league-rules').list('',{search:'current.pdf',limit:10});
  if(error)throw error;
  if(!(data||[]).some(x=>x.name==='current.pdf'))return;
@@ -283,13 +289,15 @@ document.addEventListener('submit',async e=>{
   const input=e.target.querySelector('#rulesPdfFile');
   const file=input?.files?.[0];
   if(!file){alert('No PDF is attached yet. Please choose the file again and check that its name appears below the file selector.');return;}
-  if(!file.name.toLowerCase().endsWith('.pdf')&&file.type!=='application/pdf'&&file.type!=='application/x-pdf'){alert('Please select a PDF file.');return;}
-  if(file.size===0){alert('The selected file is empty. Please choose another PDF.');return;}
+  const ext=file.name.toLowerCase().split('.').pop();
+  const allowed=['pdf','doc','docx','jpg','jpeg','png','webp'];
+  if(!allowed.includes(ext)){alert('Choose a PDF, Word document (.doc or .docx), or image (JPG, PNG, WEBP).');return;}
+  if(file.size===0){alert('The selected file is empty. Please choose another file.');return;}
   if(file.size>20*1024*1024){alert('The PDF must be 20 MB or smaller.');return;}
   const button=e.target.querySelector('#uploadRulesPdf'),status=e.target.querySelector('#rulesPdfUploadStatus');
   button.disabled=true;button.textContent='Uploading PDF…';if(status)status.textContent='Uploading '+file.name+'…';
   try{
-   await act(async()=>{const {error}=await supabaseClient.storage.from('league-rules').upload('current.pdf',file,{upsert:true,contentType:'application/pdf',cacheControl:'60'});if(error)throw error;alert('League Rules PDF uploaded successfully.');});
+   await act(async()=>{const {error}=await supabaseClient.storage.from('league-rules').upload('current.pdf',file,{upsert:true,contentType:file.type||({pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[ext]),cacheControl:'60'});if(error)throw error;alert('League Rules PDF uploaded successfully.');});
   }catch(error){alert('Upload failed: '+(error?.message||String(error)));if(status)status.textContent='Upload failed. Please try again.';button.disabled=false;button.textContent='Upload / Replace PDF';}
  }
 });
