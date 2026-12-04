@@ -231,6 +231,7 @@ async function refreshRulesPdf(){
  if(error)throw error;
  if(!(data||[]).some(x=>x.name==='current.pdf'))return;
  rulesPdfAvailable=true;
+ rulesPdfMime=data.find(x=>x.name==='current.pdf')?.metadata?.mimetype||'application/pdf';
  const {data:link,error:linkError}=await supabaseClient.storage.from('league-rules').createSignedUrl('current.pdf',3600);
  if(linkError)throw linkError;
  rulesPdfUrl=link.signedUrl;
