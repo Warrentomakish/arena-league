@@ -244,7 +244,7 @@ document.addEventListener('click',async e=>{
  if(e.target.id==='guestBack'){guestAccess=false;tab='account';render();}
  if(e.target.id==='logout'){await act(async()=>{let {error}=await supabaseClient.auth.signOut();if(error)throw error;profile=null;guestAccess=false;tab='overview';});}
  if(e.target.id==='refresh'){await act(async()=>{});}
- if(e.target.id==='releaseNext'){let selected=Number($('#releaseDay')?.value);if(selected!==currentMatchday+1){alert('You can only release the next matchday in order.');return;}if(!confirm('Release Matchday '+selected+' to all players?'))return;await act(async()=>{let {data,error}=await supabaseClient.rpc('release_arena_matchday',{p_matchday:selected});if(error)throw error;alert('Matchday '+data+' is now live for all players.');});}
+ if(e.target.id==='releaseNext'){let selected=Number($('#releaseDay')?.value);if(selected!==currentMatchday+1){alert('You can only release the next matchday in order.');return;}if(!confirm('Release Matchday '+selected+' to all players?'))return;await act(async()=>{let {data,error}=await supabaseClient.rpc('release_next_arena_matchday');if(error)throw error;alert('Matchday '+data+' is now live for all players.');});}
  const b=e.target.closest('button[data-action]');if(!b)return;const id=Number(b.dataset.id),action=b.dataset.action;
  await act(async()=>{
   let response;
