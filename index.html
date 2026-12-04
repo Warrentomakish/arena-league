@@ -160,6 +160,26 @@ body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,
 </style>
 
 <script src="./config.js"></script>
+<script>
+window.addEventListener('error',function(event){
+ const message=event.message||'A browser script error occurred';
+ const badge=document.getElementById('sessionBadge');
+ const area=document.getElementById('content');
+ if(badge)badge.textContent='● SCRIPT ERROR';
+ if(area)area.innerHTML='<div class="error notice">Arena League detected a browser error: '+String(message).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><div class="card"><p class="muted">Your league records have not been changed. Please refresh the page.</p></div>';
+});
+window.addEventListener('unhandledrejection',function(event){
+ const reason=event.reason?.message||String(event.reason||'An unexpected connection error occurred');
+ const badge=document.getElementById('sessionBadge');
+ const area=document.getElementById('content');
+ if(badge)badge.textContent='● CONNECTION ERROR';
+ if(area)area.innerHTML='<div class="error notice">Arena League detected a connection error: '+String(reason).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><div class="card"><p class="muted">Your league records have not been changed. Please refresh the page.</p></div>';
+});
+document.addEventListener('DOMContentLoaded',function(){
+ const badge=document.getElementById('sessionBadge');
+ if(badge)badge.textContent='● PAGE JAVASCRIPT ACTIVE';
+});
+</script>
 </head>
 <body><div class="shell">
 <header class="top"><div class="brand"><div class="crest">A</div><div>ARENA LEAGUE<small>eFOOTBALL · SEASON 01</small></div></div><div class="top-tools"><div class="pill" id="sessionBadge">● CONNECTING</div><div class="notification-wrap" id="notificationWrap" hidden><button class="notification-trigger" id="notificationTrigger" aria-expanded="false"><span class="notification-dot"></span><span>🔔 Alerts</span><span class="notification-count" id="notificationCount"></span></button><div class="notification-panel" id="notificationPanel" hidden></div></div></div></header>
