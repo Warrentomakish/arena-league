@@ -414,13 +414,15 @@ document.addEventListener('click',async e=>{if(e.target.id==='saveProfilePhoto')
 });
 setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;render();}).catch(()=>{});}if(session&&tab==='announcements'){announcements=announcements.filter(a=>Date.now()-new Date(a.created_at).getTime()<24*60*60*1000);render();}},5000);
 function loadSupabaseLibrary(){
- const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
+ const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
  let index=0;
  function attempt(){
   if(index>=sources.length){showStartupError(new Error('Could not load the database connection library from either provider. Check your connection or browser content settings, then tap Retry.'));return;}
   const script=document.createElement('script');script.src=sources[index++];script.async=true;
-  script.onload=()=>{if(window.supabase?.createClient)init().then(()=>{previousNotificationKeys=buildNotifications().map(n=>n.key).sort().join('|');});else attempt();};
-  script.onerror=()=>{script.remove();attempt();};
+  let settled=false;
+  const timer=setTimeout(()=>{if(settled)return;settled=true;script.remove();attempt();},12000);
+  script.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);if(window.supabase?.createClient)init().then(()=>{previousNotificationKeys=buildNotifications().map(n=>n.key).sort().join('|');});else attempt();};
+  script.onerror=()=>{if(settled)return;settled=true;clearTimeout(timer);script.remove();attempt();};
   document.head.appendChild(script);
  }
  attempt();
