@@ -108,6 +108,43 @@ body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,
 /* Dark, high-contrast guest standings column headings */
 .guest-standings-table thead{background:#243247!important;color:#fff!important}
 .guest-standings-table thead th{background:#243247!important;color:#fff!important;font-weight:800}
+
+/* Logged-in Premier League-inspired standings */
+.player-standings-card{background:linear-gradient(145deg,#101d35,#111827)!important;border:1px solid #52617f!important;border-radius:18px;overflow:hidden;box-shadow:0 18px 44px #0007!important}
+.player-standings-head{padding:15px 16px;background:linear-gradient(100deg,#243d68,#172747);border-bottom:1px solid #52617f}
+.player-standings-head h2{margin:0;color:#fff;font-size:20px;letter-spacing:.01em}
+.player-standings-head p{margin:4px 0 0;color:#c6d4ef;font-size:11px}
+.player-standings-wrap{width:100%;overflow:visible;padding:0 10px 8px}
+.player-standings-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;color:#f5f7ff}
+.player-standings-table th{background:#263956;color:#dce7fb;font-size:10px;letter-spacing:.06em;font-weight:900;padding:10px 3px;text-align:center;border-bottom:1px solid #536482}
+.player-standings-table td{padding:10px 3px;text-align:center;font-size:12px;border-bottom:1px solid #2b3952;font-variant-numeric:tabular-nums}
+.player-standings-table tbody tr{background:#17243a;transition:background .15s}
+.player-standings-table tbody tr:nth-child(even){background:#1c2b43}
+.player-standings-table tbody tr:hover{background:#293c5b}
+.player-standings-table .pos{width:7%;font-weight:900;color:#cbd7ed}
+.player-standings-table .club{width:24%;text-align:left;font-weight:850;color:#fff;overflow-wrap:anywhere}
+.player-standings-table .clubhead{text-align:left}
+.player-standings-table .pts{font-weight:1000;color:#ffe08a;background:#26334a}
+.player-standings-table .gd-positive{color:#9fe4bb}
+.player-standings-table .rank-top{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:7px;background:#344969;color:#fff;font-weight:950}
+.player-standings-table tr:nth-child(1) .rank-top{background:#f5c451;color:#35280c}
+.player-standings-table tr:nth-child(2) .rank-top{background:#c6d2e3;color:#253047}
+.player-standings-table tr:nth-child(3) .rank-top{background:#c88b60;color:#28190e}
+.player-standings-legend{display:flex;gap:12px;flex-wrap:wrap;padding:8px 14px 12px;color:#b9c8e0;font-size:10px}
+.player-standings-legend span{display:inline-flex;align-items:center;gap:5px}
+.player-standings-legend i{width:8px;height:8px;border-radius:2px;background:#f5c451;display:inline-block}
+@media(max-width:520px){
+ .player-standings-card{padding:0!important}
+ .player-standings-head{padding:12px}
+ .player-standings-head h2{font-size:17px}
+ .player-standings-wrap{padding:0 5px 5px}
+ .player-standings-table th{font-size:8px;padding:8px 1px;letter-spacing:0}
+ .player-standings-table td{font-size:9px;padding:9px 1px}
+ .player-standings-table .club{width:23%;font-size:9px}
+ .player-standings-table .rank-top{min-width:17px;height:18px;border-radius:5px;font-size:9px}
+ .player-standings-legend{padding:6px 10px 10px;font-size:9px;gap:8px}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -164,7 +201,7 @@ async function loadData(){
 function playerName(id){return roster.find(p=>p.player_id===id)?.username||'Unknown'}
 function matchReport(f){return reports.find(r=>r.fixture_id===f.fixture_id)}
 function fixtureLine(f){let r=matchReport(f);return `<div class="fixture"><div class="team"><b>${esc(playerName(f.home_player_id))}</b></div><div class="vs">${r?`${r.home_score} – ${r.away_score}`:'VS'}</div><div class="team"><b>${esc(playerName(f.away_player_id))}</b></div></div>`}
-function tableHTML(){return `<div class="card"><h2>Official league table</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Player</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${standings.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.username)}</td><td class="num">${p.played}</td><td class="num">${p.wins}</td><td class="num">${p.draws}</td><td class="num">${p.losses}</td><td class="num">${p.goals_for}</td><td class="num">${p.goals_against}</td><td class="num">${p.goal_difference}</td><td class="num"><b>${p.points}</b></td></tr>`).join('')}</tbody></table></div><p class="muted">Only opponent-confirmed or admin-approved results count. Win 3 · Draw 1 · Loss 0.</p></div>`}
+function tableHTML(){return `<div class="card player-standings-card"><div class="player-standings-head"><h2>🏆 ARENA LEAGUE TABLE</h2><p>SEASON 01 · OFFICIAL STANDINGS · ${standings.length} CLUBS</p></div><div class="player-standings-wrap"><table class="player-standings-table"><thead><tr><th class="pos">POS</th><th class="club clubhead">PLAYER</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>PTS</th></tr></thead><tbody>${standings.map((p,i)=>`<tr><td class="pos"><span class="rank-top">${i+1}</span></td><td class="club">${esc(p.username)}</td><td>${p.played}</td><td>${p.wins}</td><td>${p.draws}</td><td>${p.losses}</td><td>${p.goals_for}</td><td>${p.goals_against}</td><td class="gd-positive">${p.goal_difference>0?'+':''}${p.goal_difference}</td><td class="pts">${p.points}</td></tr>`).join('')}</tbody></table></div><div class="player-standings-legend"><span><i></i> Champion position</span><span>W Win · D Draw · L Loss</span><span>3 pts win · 1 pt draw</span></div></div>`}
 function prizeHTML(){return `<div class="card"><div class="eyebrow">SEASON 01 REWARDS</div><h2>Prize ladder</h2><h1 style="font-size:40px;margin:0;color:var(--lime)">KSh 20,000</h1><p class="muted">TOTAL PRIZE POOL</p><div class="prize row"><span>🥇 Champion</span><b>KSh 12,000</b></div><div class="prize row"><span>🥈 Runner-up</span><b>KSh 5,000</b></div><div class="prize row"><span>🥉 Third place</span><b>KSh 3,000</b></div></div>`}
 function overview(){let confirmed=reports.filter(r=>['confirmed','admin_approved'].includes(r.status)).length,pending=reports.filter(r=>r.status==='pending').length;let md=currentMatchday;
 return `<div class="grid"><div class="card"><div class="row"><h2>Competition overview</h2><span class="tag">ROUND-ROBIN</span></div><p class="muted">Every player faces every other player once. Eight fixtures per matchday.</p><div class="row"><b>Current matchday</b><b>${confirmed===120?'Season complete':`Matchday ${md} / 15`}</b></div><div style="height:7px;background:#263d30;border-radius:8px;margin:10px 0 16px"><div style="height:7px;width:${confirmed/120*100}%;background:var(--lime);border-radius:8px"></div></div><div class="row"><span class="muted">Confirmed results</span><b>${confirmed} / 120</b></div><div class="row"><span class="muted">Awaiting confirmation</span><b>${pending}</b></div><h2 style="margin-top:20px">Registered players</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:7px">${roster.map((p,i)=>`<div class="muted">${String(i+1).padStart(2,'0')} · ${esc(p.username)}</div>`).join('')}</div></div><div style="display:grid;gap:14px">${prizeHTML()}<div class="card"><h2>League rules</h2><p>Win = 3 points<br>Draw = 1 point<br>Loss = 0 points</p><p class="muted">Both players can report a score. The opponent must confirm it before it enters the official table.</p></div></div></div>`}
