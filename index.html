@@ -194,7 +194,7 @@ async function loadData(){
    supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path')
   ]);
   if(pr.error)throw pr.error;if(sr.error)throw sr.error;if(profilesRes.error)throw profilesRes.error;
-  roster=pr.data||[];standings=sr.data||[];profileRows=profilesRes.data||[];profile=null;fixtures=[];reports=[];announcements=[];await refreshRulesPdf();await refreshPrizeFile();setBadge();return;
+  roster=pr.data||[];standings=sr.data||[];profileRows=profilesRes.data||[];profile=null;fixtures=[];reports=[];announcements=[];await refreshStorageSafely();setBadge();return;
  }
  const [pr,fr,mr,er,sr,rr,reg,settings,ar,profilesRes]=await Promise.all([
   supabaseClient.from('league_players').select('*').order('player_id'),
@@ -210,7 +210,7 @@ async function loadData(){
  ]);
  for(const x of [pr,fr,mr,er,sr,rr,reg,settings,ar,profilesRes])if(x.error)throw x.error;
  registrationStatus=reg.data||registrationStatus;currentMatchday=settings.data?.current_matchday||1;matchdayReleasedAt=settings.data?.matchday_released_at||null;
- roster=pr.data||[];fixtures=fr.data||[];reports=mr.data||[];resultEvents=er.data||[];standings=sr.data||[];profile=rr.data||null;announcements=ar.data||[];profileRows=profilesRes.data||[];adminAccounts=[];if(profile?.account_status&&profile.account_status!=='active'){const why=profile.account_action_reason;await supabaseClient.auth.signOut();session=null;profile=null;alert('This Arena League account is '+(rr.data?.account_status||'inactive')+'. '+(why?'Reason: '+why:'Please contact the league administrator.'));return;}if(profile?.role==='admin'){const {data:accountData,error:accountError}=await supabaseClient.functions.invoke('manage-arena-accounts',{body:{action:'list'}});if(accountError)throw accountError;adminAccounts=accountData?.accounts||[];}await refreshRulesPdf();await refreshPrizeFile();setBadge();
+ roster=pr.data||[];fixtures=fr.data||[];reports=mr.data||[];resultEvents=er.data||[];standings=sr.data||[];profile=rr.data||null;announcements=ar.data||[];profileRows=profilesRes.data||[];adminAccounts=[];if(profile?.account_status&&profile.account_status!=='active'){const why=profile.account_action_reason;await supabaseClient.auth.signOut();session=null;profile=null;alert('This Arena League account is '+(rr.data?.account_status||'inactive')+'. '+(why?'Reason: '+why:'Please contact the league administrator.'));return;}if(profile?.role==='admin'){const {data:accountData,error:accountError}=await supabaseClient.functions.invoke('manage-arena-accounts',{body:{action:'list'}});if(accountError)throw accountError;adminAccounts=accountData?.accounts||[];}await refreshStorageSafely();setBadge();
 }
 function buildNotifications(){
  if(!session||!profile)return [];
@@ -274,6 +274,13 @@ function rulesHTML(){
  }
  const viewer=rulesPdfAvailable&&rulesPdfUrl?'<section class="card pdf-viewer-card">'+preview+'</section>':'<div class="card"><p class="muted">No rules have been updated yet.</p></div>';
  return controls+viewer;
+}
+async function refreshStorageSafely(){
+ const timeout=(promise,reset)=>Promise.race([promise,new Promise(resolve=>setTimeout(()=>{reset();resolve();},7000))]).catch(()=>{reset();});
+ await Promise.all([
+  timeout(refreshRulesPdf(),()=>{rulesPdfAvailable=false;rulesPdfUrl=null;rulesPdfMime=null;}),
+  timeout(refreshPrizeFile(),()=>{prizeFileAvailable=false;prizeFileUrl=null;prizeFileName=null;prizeFileMime=null;})
+ ]);
 }
 async function refreshRulesPdf(){
  rulesPdfAvailable=false;rulesPdfUrl=null;rulesPdfMime=null;
