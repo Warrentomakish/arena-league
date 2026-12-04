@@ -176,15 +176,26 @@ let supabaseClient=null, session=null, profile=null, notifications=[], notificat
 function notice(msg,kind='notice'){return `<div class="${kind}">${esc(msg)}</div>`}
 function setBadge(){ $('#sessionBadge').textContent=session?(profile?.role==='admin'?'● ADMIN: DOBLER':'● SIGNED IN'):'● SEASON 01';}
 async function init(){
+ const content=$('#content');
+ if(content)content.innerHTML='<div class="card">Connecting to Arena League database…</div>';
  try{
-  if(!window.supabase?.createClient) throw new Error('Could not load the Supabase connection library. Check your internet connection.');
+  if(!window.supabase?.createClient) throw new Error('The connection library did not load. Check your internet connection and try again.');
   if(!window.ARENA_SUPABASE_URL||!window.ARENA_SUPABASE_PUBLISHABLE_KEY) throw new Error('Website configuration is missing.');
-  supabaseClient=window.supabase.createClient(window.ARENA_SUPABASE_URL,window.ARENA_SUPABASE_PUBLISHABLE_KEY);
-  const {data:{session:s}}=await supabaseClient.auth.getSession();session=s;
-  supabaseClient.auth.onAuthStateChange((_event,s)=>{session=s;setTimeout(async()=>{await loadData();render();},0)});
-  await loadData();setBadge();render();
- }catch(e){$('#content').innerHTML=notice(e.message,'error');}
+  if(!supabaseClient)supabaseClient=window.supabase.createClient(window.ARENA_SUPABASE_URL,window.ARENA_SUPABASE_PUBLISHABLE_KEY);
+  const timeout=(promise,label,ms=12000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' timed out. Please tap Retry.')),ms))]);
+  const auth=await timeout(supabaseClient.auth.getSession(),'Secure sign-in connection');
+  session=auth.data?.session||null;
+  if(!window.__arenaAuthListener){window.__arenaAuthListener=true;supabaseClient.auth.onAuthStateChange((_event,nextSession)=>{session=nextSession;setTimeout(async()=>{try{await loadData();setBadge();render();}catch(e){showStartupError(e);}},0)});}
+  await timeout(loadData(),'Arena League data connection',18000);
+  setBadge();render();
+ }catch(e){showStartupError(e);}
 }
+function showStartupError(error){
+ setBadge();
+ const content=$('#content');
+ if(content)content.innerHTML=notice('Arena League could not finish connecting: '+(error?.message||String(error)),'error')+'<div class="card"><p class="muted">Your league records have not been changed. Check your internet connection, then try again.</p><button class="btn primary" id="retryConnection">Retry connection</button></div>';
+}
+document.addEventListener('click',e=>{if(e.target?.id==='retryConnection')init();});
 async function loadData(){
  if(!supabaseClient)return;
  if(!session){
