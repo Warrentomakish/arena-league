@@ -158,7 +158,7 @@ body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,
 /* Player action notifications */
 .top-tools{display:flex;align-items:center;gap:9px;position:relative}.notification-wrap{position:relative}.notification-trigger{position:relative;display:flex;align-items:center;gap:7px;border:1px solid #7d668d;background:linear-gradient(120deg,#332d49,#1c2943);color:#fff;padding:9px 12px;border-radius:12px;font-weight:850;min-height:42px}.notification-trigger.has-alert{border-color:#ff9e57;box-shadow:0 0 0 2px #ff9e5733;animation:notifyPulse 1.8s infinite}.notification-dot{display:none;width:9px;height:9px;border-radius:50%;background:#ff665f;box-shadow:0 0 0 4px #ff665f33}.notification-trigger.has-alert .notification-dot{display:inline-block;animation:dotBlink 1s steps(2,end) infinite}.notification-count{display:none;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:#ff665f;color:#fff;font-size:11px;line-height:20px;text-align:center}.notification-count.show{display:inline-block}.notification-panel{position:absolute;right:0;top:calc(100% + 9px);z-index:30;width:min(360px,calc(100vw - 28px));max-height:65vh;overflow:auto;padding:13px;background:#151d31;border:1px solid #657293;border-radius:15px;box-shadow:0 18px 45px #000b}.notification-panel[hidden]{display:none}.notification-panel h3{margin:0 0 9px;font-size:15px;color:#ffe1a3}.notification-item{padding:10px 8px;border-top:1px solid #3b4663;font-size:12px}.notification-item strong{display:block;color:#fff;margin-bottom:3px}.notification-item p{margin:0 0 7px;color:#c3cbe0}.notification-item button{font-size:11px;padding:6px 9px}.notification-empty{padding:13px 4px;color:#b5bfd6;font-size:12px}.sound-toggle{margin-top:8px;width:100%;font-size:11px}.notification-hint{font-size:10px;color:#b5bfd6;margin:7px 2px 0}@keyframes notifyPulse{0%,100%{box-shadow:0 0 0 0 #ff9e5740}50%{box-shadow:0 0 0 5px #ff9e5700}}@keyframes dotBlink{50%{opacity:.25}}@media(max-width:520px){.top{align-items:flex-start}.top-tools{flex-direction:column;align-items:flex-end;gap:6px}.notification-trigger{padding:7px 9px;font-size:12px}.notification-panel{right:-2px}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script src="./config.js"></script>
 </head>
 <body><div class="shell">
@@ -393,5 +393,17 @@ document.addEventListener('click',async e=>{if(e.target.id==='saveProfilePhoto')
  });
 });
 setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;render();}).catch(()=>{});}if(session&&tab==='announcements'){announcements=announcements.filter(a=>Date.now()-new Date(a.created_at).getTime()<24*60*60*1000);render();}},5000);
-init().then(()=>{previousNotificationKeys=buildNotifications().map(n=>n.key).sort().join('|');});
+function loadSupabaseLibrary(){
+ const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
+ let index=0;
+ function attempt(){
+  if(index>=sources.length){showStartupError(new Error('Could not load the database connection library from either provider. Check your connection or browser content settings, then tap Retry.'));return;}
+  const script=document.createElement('script');script.src=sources[index++];script.async=true;
+  script.onload=()=>{if(window.supabase?.createClient)init().then(()=>{previousNotificationKeys=buildNotifications().map(n=>n.key).sort().join('|');});else attempt();};
+  script.onerror=()=>{script.remove();attempt();};
+  document.head.appendChild(script);
+ }
+ attempt();
+}
+loadSupabaseLibrary();
 </script></body></html>
