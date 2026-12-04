@@ -260,7 +260,8 @@ document.addEventListener('click',async e=>{
   if(action==='confirm')response=await supabaseClient.rpc('confirm_arena_result',{p_report_id:id});
   else if(action==='dispute')response=await supabaseClient.rpc('dispute_arena_result',{p_report_id:id});
   else if(action==='approve')response=await supabaseClient.rpc('approve_arena_result',{p_report_id:id});
-  else if(action==='reject')response=await supabaseClient.rpc('reject_arena_result',{p_report_id:id});\n  else if(action==='authorize')response=await supabaseClient.rpc('authorize_arena_resubmission',{p_report_id:id});
+  else if(action==='reject')response=await supabaseClient.rpc('reject_arena_result',{p_report_id:id});
+  else if(action==='authorize')response=await supabaseClient.rpc('authorize_arena_resubmission',{p_report_id:id});
   if(response?.error)throw response.error;
  });
 });
