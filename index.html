@@ -111,9 +111,10 @@ async function loadData(){
   supabaseClient.from('arena_standings').select('*').order('points',{ascending:false}).order('goal_difference',{ascending:false}).order('goals_for',{ascending:false}),
   session?supabaseClient.from('profiles').select('user_id,player_id,role').eq('user_id',session.user.id).maybeSingle():Promise.resolve({data:null,error:null}),
   supabaseClient.rpc('arena_registration_status'),
-  supabaseClient.from('arena_settings').select('current_matchday').eq('setting_id',1).single()
+  supabaseClient.from('arena_settings').select('current_matchday').eq('setting_id',1).single(),
+  session?supabaseClient.from('arena_announcements').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[],error:null})
  ]);
- for(const x of [pr,fr,mr,sr,rr,reg,settings])if(x.error)throw x.error;
+ for(const x of [pr,fr,mr,sr,rr,reg,settings,ar])if(x.error)throw x.error;
  registrationStatus=reg.data||registrationStatus;currentMatchday=settings.data?.current_matchday||1;
  roster=pr.data||[];fixtures=fr.data||[];reports=mr.data||[];standings=sr.data||[];profile=rr.data||null;announcements=ar.data||[];setBadge();
 }
