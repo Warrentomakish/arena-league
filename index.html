@@ -109,40 +109,47 @@ body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,
 .guest-standings-table thead{background:#243247!important;color:#fff!important}
 .guest-standings-table thead th{background:#243247!important;color:#fff!important;font-weight:800}
 
-/* Logged-in Premier League-inspired standings */
-.player-standings-card{background:linear-gradient(145deg,#101d35,#111827)!important;border:1px solid #52617f!important;border-radius:18px;overflow:hidden;box-shadow:0 18px 44px #0007!important}
-.player-standings-head{padding:15px 16px;background:linear-gradient(100deg,#243d68,#172747);border-bottom:1px solid #52617f}
-.player-standings-head h2{margin:0;color:#fff;font-size:20px;letter-spacing:.01em}
-.player-standings-head p{margin:4px 0 0;color:#c6d4ef;font-size:11px}
-.player-standings-wrap{width:100%;overflow:visible;padding:0 10px 8px}
-.player-standings-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;color:#f5f7ff}
-.player-standings-table th{background:#263956;color:#dce7fb;font-size:10px;letter-spacing:.06em;font-weight:900;padding:10px 3px;text-align:center;border-bottom:1px solid #536482}
-.player-standings-table td{padding:10px 3px;text-align:center;font-size:12px;border-bottom:1px solid #2b3952;font-variant-numeric:tabular-nums}
-.player-standings-table tbody tr{background:#17243a;transition:background .15s}
-.player-standings-table tbody tr:nth-child(even){background:#1c2b43}
-.player-standings-table tbody tr:hover{background:#293c5b}
-.player-standings-table .pos{width:7%;font-weight:900;color:#cbd7ed}
-.player-standings-table .club{width:24%;text-align:left;font-weight:850;color:#fff;overflow-wrap:anywhere}
+/* Logged-in league table: bright, colourful, phone-friendly */
+.player-standings-card{padding:0!important;background:#fff!important;color:#172033!important;border:1px solid #d9e2ec!important;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px #17203318!important}
+.player-standings-head{padding:16px;background:linear-gradient(110deg,#fff,#f4f8ff);border-bottom:1px solid #dce5ef}
+.player-standings-head h2{margin:0;color:#14243b;font-size:20px;letter-spacing:.01em}
+.player-standings-head p{margin:4px 0 0;color:#63748b;font-size:11px;font-weight:750;letter-spacing:.07em}
+.player-standings-wrap{width:100%;overflow:visible;padding:0 8px 6px}
+.player-standings-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;color:#172033;background:#fff}
+.player-standings-table th{background:#f1f5f9;color:#34445b;font-size:10px;letter-spacing:.035em;font-weight:900;padding:11px 3px;text-align:center;border-bottom:2px solid #cbd5e1;border-right:1px solid #d9e2ec}
+.player-standings-table th:last-child{border-right:0}
+.player-standings-table td{padding:11px 3px;text-align:center;font-size:12px;font-weight:700;border-bottom:1px solid #ffffffa8;border-right:1px solid #ffffff80;font-variant-numeric:tabular-nums;color:#14243b}
+.player-standings-table td:last-child{border-right:0}
+.player-standings-table tbody tr{transition:filter .15s}
+.player-standings-table tbody tr:hover{filter:brightness(.96)}
+/* Soft Premier League-style colour bands */
+.player-standings-table tbody tr:nth-child(-n+4){background:#b9e8b5}
+.player-standings-table tbody tr:nth-child(n+5):nth-child(-n+7){background:#c9f1b8}
+.player-standings-table tbody tr:nth-child(n+8):nth-child(-n+10){background:#ffe0ad}
+.player-standings-table tbody tr:nth-child(n+11):nth-child(-n+12){background:#fff0a8}
+.player-standings-table tbody tr:nth-child(n+13):nth-child(-n+14){background:#b5eafa}
+.player-standings-table tbody tr:nth-child(n+15){background:#ffc2b8}
+.player-standings-table .pos{width:7%;font-weight:950;color:#172033}
+.player-standings-table .club{width:24%;text-align:left;font-weight:900;color:#14243b;overflow-wrap:anywhere}
 .player-standings-table .clubhead{text-align:left}
-.player-standings-table .pts{font-weight:1000;color:#ffe08a;background:#26334a}
-.player-standings-table .gd-positive{color:#9fe4bb}
-.player-standings-table .rank-top{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:7px;background:#344969;color:#fff;font-weight:950}
+.player-standings-table .pts{font-weight:1000;color:#102c4c;background:#ffffff35}
+.player-standings-table .gd-positive{color:#17633b}
+.player-standings-table .rank-top{display:inline-grid;place-items:center;min-width:23px;height:23px;border-radius:7px;background:#ffffffa8;color:#24344b;font-weight:950}
 .player-standings-table tr:nth-child(1) .rank-top{background:#f5c451;color:#35280c}
-.player-standings-table tr:nth-child(2) .rank-top{background:#c6d2e3;color:#253047}
-.player-standings-table tr:nth-child(3) .rank-top{background:#c88b60;color:#28190e}
-.player-standings-legend{display:flex;gap:12px;flex-wrap:wrap;padding:8px 14px 12px;color:#b9c8e0;font-size:10px}
+.player-standings-table tr:nth-child(2) .rank-top{background:#d4dce7;color:#253047}
+.player-standings-table tr:nth-child(3) .rank-top{background:#d9a17b;color:#28190e}
+.player-standings-legend{display:flex;gap:12px;flex-wrap:wrap;padding:9px 14px 13px;color:#526176;font-size:10px}
 .player-standings-legend span{display:inline-flex;align-items:center;gap:5px}
-.player-standings-legend i{width:8px;height:8px;border-radius:2px;background:#f5c451;display:inline-block}
+.player-standings-legend i{width:8px;height:8px;border-radius:2px;background:#8bcf87;display:inline-block}
 @media(max-width:520px){
- .player-standings-card{padding:0!important}
  .player-standings-head{padding:12px}
  .player-standings-head h2{font-size:17px}
- .player-standings-wrap{padding:0 5px 5px}
+ .player-standings-wrap{padding:0 3px 4px}
  .player-standings-table th{font-size:8px;padding:8px 1px;letter-spacing:0}
  .player-standings-table td{font-size:9px;padding:9px 1px}
  .player-standings-table .club{width:23%;font-size:9px}
  .player-standings-table .rank-top{min-width:17px;height:18px;border-radius:5px;font-size:9px}
- .player-standings-legend{padding:6px 10px 10px;font-size:9px;gap:8px}
+ .player-standings-legend{padding:7px 10px 10px;font-size:9px;gap:8px}
 }
 
 </style>
