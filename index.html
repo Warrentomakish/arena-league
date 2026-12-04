@@ -186,15 +186,15 @@ async function init(){
 async function loadData(){
  if(!supabaseClient)return;
  if(!session){
-  const [pr,sr]=await Promise.all([
+  const [pr,sr,profilesRes]=await Promise.all([
    supabaseClient.from('league_players').select('player_id,username').order('player_id'),
    supabaseClient.from('arena_standings').select('*').order('points',{ascending:false}).order('goal_difference',{ascending:false}).order('goals_for',{ascending:false}),
    supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path')
   ]);
-  if(pr.error)throw pr.error;if(sr.error)throw sr.error;if(arguments[1]?.error)throw arguments[1].error;
-  roster=pr.data||[];standings=sr.data||[];profileRows=arguments[1]?.data||[];profile=null;fixtures=[];reports=[];announcements=[];await refreshRulesPdf();setBadge();return;
+  if(pr.error)throw pr.error;if(sr.error)throw sr.error;if(profilesRes.error)throw profilesRes.error;
+  roster=pr.data||[];standings=sr.data||[];profileRows=profilesRes.data||[];profile=null;fixtures=[];reports=[];announcements=[];await refreshRulesPdf();setBadge();return;
  }
- const [pr,fr,mr,er,sr,rr,reg,settings,ar]=await Promise.all([
+ const [pr,fr,mr,er,sr,rr,reg,settings,ar,profilesRes]=await Promise.all([
   supabaseClient.from('league_players').select('*').order('player_id'),
   supabaseClient.from('fixtures').select('*').order('matchday').order('fixture_id'),
   supabaseClient.from('match_reports').select('*').order('created_at',{ascending:false}),
@@ -206,9 +206,9 @@ async function loadData(){
   supabaseClient.from('arena_announcements').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:false}),
   supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path')
  ]);
- for(const x of [pr,fr,mr,er,sr,rr,reg,settings,ar])if(x.error)throw x.error;
+ for(const x of [pr,fr,mr,er,sr,rr,reg,settings,ar,profilesRes])if(x.error)throw x.error;
  registrationStatus=reg.data||registrationStatus;currentMatchday=settings.data?.current_matchday||1;
- roster=pr.data||[];fixtures=fr.data||[];reports=mr.data||[];resultEvents=er.data||[];standings=sr.data||[];profile=rr.data||null;announcements=ar.data||[];profileRows=(await supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path')).data||[];await refreshRulesPdf();setBadge();
+ roster=pr.data||[];fixtures=fr.data||[];reports=mr.data||[];resultEvents=er.data||[];standings=sr.data||[];profile=rr.data||null;announcements=ar.data||[];profileRows=profilesRes.data||[];await refreshRulesPdf();setBadge();
 }
 function playerName(id){return roster.find(p=>p.player_id===id)?.username||'Unknown'}
 function publicPhoto(path){return path?supabaseClient.storage.from('arena-player-photos').getPublicUrl(path).data.publicUrl:null}
@@ -318,7 +318,7 @@ document.addEventListener('submit',async e=>{
   }catch(error){alert('Upload failed: '+(error?.message||String(error)));if(status)status.textContent='Upload failed. Please try again.';button.disabled=false;button.textContent='Upload / Replace PDF';}
  }
 });
-document.addEventListener('click',async e=>{if(e.target.id==='saveProfilePhoto'){if(profile?.role!=='player'||!profilePhotoFile){alert('Choose a photo first.');return;}const file=profilePhotoFile;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){alert('Choose a JPG, PNG or WEBP image up to 5 MB.');return;}await act(async()=>{const old=profileRows.find(x=>x.user_id===session.user.id)?.avatar_path;if(old){const {error}=await supabaseClient.storage.from('arena-player-photos').remove([old]);if(error)throw error;}const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=session.user.id+'/avatar.'+ext;const {error:ue}=await supabaseClient.storage.from('arena-player-photos').upload(path,file,{contentType:file.type,upsert:false,cacheControl:'3600'});if(ue)throw ue;const {error:pe}=await supabaseClient.from('profiles').update({avatar_path:path}).eq('user_id',session.user.id);if(pe)throw pe;profilePhotoFile=null;alert('Profile photo updated.');});}if(e.target.id==='removeProfilePhoto'){if(profile?.role!=='player'||!confirm('Remove your profile photo?'))return;await act(async()=>{const old=profileRows.find(x=>x.user_id===session.user.id)?.avatar_path;if(old){const {error}=await supabaseClient.storage.from('arena-player-photos').remove([old]);if(error)throw error;}const {error:pe}=await supabaseClient.from('profiles').update({avatar_path:null}).eq('user_id',session.user.id);if(pe)throw pe;alert('Profile photo removed.');});}
+document.addEventListener('click',async e=>{if(e.target.id==='saveProfilePhoto'){if(profile?.role!=='player'||!profilePhotoFile){alert('Choose a photo first.');return;}const file=profilePhotoFile;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){alert('Choose a JPG, PNG or WEBP image up to 5 MB.');return;}await act(async()=>{const old=profileRows.find(x=>x.user_id===session.user.id)?.avatar_path;if(old){const {error}=await supabaseClient.storage.from('arena-player-photos').remove([old]);if(error)throw error;}const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=session.user.id+'/avatar-'+Date.now()+'.'+ext;const {error:ue}=await supabaseClient.storage.from('arena-player-photos').upload(path,file,{contentType:file.type,upsert:false,cacheControl:'3600'});if(ue)throw ue;const {error:pe}=await supabaseClient.from('profiles').update({avatar_path:path}).eq('user_id',session.user.id);if(pe){await supabaseClient.storage.from('arena-player-photos').remove([path]);throw pe;}if(old)await supabaseClient.storage.from('arena-player-photos').remove([old]);profilePhotoFile=null;alert('Profile photo updated.');});}if(e.target.id==='removeProfilePhoto'){if(profile?.role!=='player'||!confirm('Remove your profile photo?'))return;await act(async()=>{const old=profileRows.find(x=>x.user_id===session.user.id)?.avatar_path;if(old){const {error}=await supabaseClient.storage.from('arena-player-photos').remove([old]);if(error)throw error;}const {error:pe}=await supabaseClient.from('profiles').update({avatar_path:null}).eq('user_id',session.user.id);if(pe)throw pe;alert('Profile photo removed.');});}
  if(e.target.id==='guestStandings'){guestAccess=true;tab='guesttable';render();}
  if(e.target.id==='guestBack'){guestAccess=false;tab='account';render();}
  if(e.target.id==='deleteRulesPdf'){if(profile?.role!=='admin'){alert('Admin access only.');return;}if(!confirm('Delete the current League Rules PDF?'))return;await act(async()=>{const {error}=await supabaseClient.storage.from('league-rules').remove(['current.pdf']);if(error)throw error;alert('League Rules PDF deleted.');});}
