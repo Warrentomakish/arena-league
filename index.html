@@ -374,6 +374,6 @@ document.addEventListener('click',async e=>{if(e.target.id==='saveProfilePhoto')
   if(response?.error)throw response.error;
  });
 });
-setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;render();}).catch(()=>{});}if(session&&tab==='announcements'){announcements=announcements.filter(a=>Date.now()-new Date(a.created_at).getTime()<24*60*60*1000);render();}if(session&&profile?.role==='admin'&&tab==='admin'&&!busy){loadData().then(render).catch(()=>{});}},15000);
-init();
+setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;render();}).catch(()=>{});}if(session&&tab==='announcements'){announcements=announcements.filter(a=>Date.now()-new Date(a.created_at).getTime()<24*60*60*1000);render();}},15000);
+init().then(()=>{previousNotificationKeys=buildNotifications().map(n=>n.key).sort().join('|');});
 </script></body></html>
