@@ -255,6 +255,12 @@ function buildNotifications(){
   reports.filter(r=>r.status==='pending'&&r.reporter_id!==session.user.id&&myFixtures.some(f=>f.fixture_id===r.fixture_id)).forEach(r=>{const f=fixtures.find(x=>x.fixture_id===r.fixture_id);if(f)items.push({key:'confirm-'+r.report_id,title:'Fixture result needs your confirmation',detail:'Matchday '+f.matchday+' · '+playerName(f.home_player_id)+' vs '+playerName(f.away_player_id),tab:'results',action:'Confirm or reject'});});
   myFixtures.forEach(f=>{const report=matchReport(f);if((!report||report.status==='resubmission_authorized')&&(!matchdayReleasedAt||new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Perth'}).format(new Date())<=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Perth'}).format(new Date(matchdayReleasedAt))))items.push({key:'submit-'+f.fixture_id,title:report?'Corrected result submission is authorised':'Submit your match result',detail:'Matchday '+f.matchday+' · '+playerName(f.home_player_id)+' vs '+playerName(f.away_player_id),tab:'results',action:'Submit result'});});
  }
+ if(matchdayReleasedAt){
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Perth',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(matchdayReleasedAt));
+  const due=new Date(day+'T16:00:00.000Z'),hours=(due-new Date())/3600000;
+  if(hours>0&&hours<=6)items.push({key:'deadline-'+currentMatchday,title:'Matchday deadline is almost due',detail:'Less than 6 hours remain. Outstanding results and confirmations must be completed by midnight Perth time.',tab:'overview',action:'View public reminders'});
+  else if(hours<=0)items.push({key:'deadline-passed-'+currentMatchday,title:'Matchday deadline has passed',detail:'Outstanding actions are overdue. Contact the administrator if you need help.',tab:'overview',action:'View public reminders'});
+ }
  return items;
 }
 function playNotificationBeep(){
