@@ -412,7 +412,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='saveProfilePhoto')
   if(response?.error)throw response.error;
  });
 });
-setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;render();}).catch(()=>{});}if(session&&tab==='announcements'){announcements=announcements.filter(a=>Date.now()-new Date(a.created_at).getTime()<24*60*60*1000);render();}},5000);
+setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;if(tab==='announcements'){setBadge();renderNotifications();}else render();}).catch(()=>{});}if(session&&tab==='announcements'){announcements=announcements.filter(a=>Date.now()-new Date(a.created_at).getTime()<24*60*60*1000);}},5000);
 function loadSupabaseLibrary(){
  const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
  let index=0;
