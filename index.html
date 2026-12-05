@@ -416,7 +416,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='profilePhotoInput'){pr
   if(button)button.disabled=!file;
   if(status)status.textContent='';
  }
-});
+},true);
 document.addEventListener('submit',async e=>{
  if(e.target.id==='seasonRosterForm'){
   e.preventDefault();if(profile?.role!=='admin'){alert('Administrator access only.');return;}
