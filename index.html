@@ -193,6 +193,7 @@ const players=['Odero','Ice','Emba','Bali','Collins','Musk','Mikey','Manucho','I
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rounds=(()=>{let a=[...players],out=[];for(let r=0;r<15;r++){let games=[];for(let i=0;i<8;i++)games.push({round:r+1,home:r%2?a[15-i]:a[i],away:r%2?a[i]:a[15-i]});out.push(games);a=[a[0],a[15],...a.slice(1,15)];}return out;})();
 let supabaseClient=null, session=null, profile=null, notifications=[], notificationCount=0, previousNotificationKeys=null, soundEnabled=true, matchdayReleasedAt=null, adminAccounts=[], profileRows=[], profilePhotoFile=null, profileWallpaperFile=null, prizeFile=null, prizeFileUrl=null, prizeFileName=null, prizeFileMime=null, prizeFileAvailable=false, guestAccess=false, rulesPdfAvailable=false, rulesPdfUrl=null, rulesPdfMime=null, selectedRulesFile=null, warningCounts=[], adminAudit=[], roster=[], fixtures=[], reports=[], resultEvents=[], standings=[], announcements=[], registrationStatus={registered_count:0,registration_open:true}, currentMatchday=1, seasons=[], activeSeason=null, tab='overview', busy=false, recoveryMode=false;
+window.handleRulesPdfSelection=function(input){const file=input?.files?.[0]||null;selectedRulesFile=file;const label=document.querySelector('#rulesPdfSelection');const button=document.querySelector('#uploadRulesPdf');const status=document.querySelector('#rulesPdfUploadStatus');if(label)label.textContent=file?'Selected file: '+file.name+' ('+(file.size/1024/1024).toFixed(2)+' MB)':'No file selected. Choose a file again if needed.';if(button)button.disabled=!file;if(status)status.textContent=file?'Ready to upload: '+file.name:'';};
 function notice(msg,kind='notice'){return `<div class="${kind}">${esc(msg)}</div>`}
 function setBadge(){ $('#sessionBadge').textContent=session?(profile?.role==='admin'?'● ADMIN: DOBLER' :'● SIGNED IN'):'● '+(activeSeason?.season_name||'LEAGUE SEASON 1').toUpperCase();}
 async function init(){
@@ -304,7 +305,7 @@ return '<div class="card"><h2>Prize Ladder</h2>'+(admin?'<div class="field"><lab
 }
 function rulesHTML(){
  const isAdmin=session&&profile?.role==='admin';
- const controls=isAdmin?'<div class="card pdf-admin-tools"><h3>Administrator PDF controls</h3><form id="rulesPdfForm"><div class="field"><label for="rulesPdfFile">SELECT LEAGUE RULES FILE</label><input id="rulesPdfFile" type="file" name="rules_pdf" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*"><small id="rulesPdfSelection" class="muted">Tap Choose file and select a PDF, Word document, or image (maximum 20 MB).</small></div><button class="btn primary" id="uploadRulesPdf" type="submit">Upload / Replace File</button><p id="rulesPdfUploadStatus" class="muted small" aria-live="polite"></p></form>'+(rulesPdfAvailable?'<button class="btn" id="deleteRulesPdf" style="margin-top:10px">Delete current PDF</button>':'')+'</div>':'';
+ const controls=isAdmin?'<div class="card pdf-admin-tools"><h3>Administrator PDF controls</h3><form id="rulesPdfForm"><div class="field"><label for="rulesPdfFile">SELECT LEAGUE RULES FILE</label><input id="rulesPdfFile" type="file" name="rules_pdf" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" onchange="window.handleRulesPdfSelection(this)" aria-describedby="rulesPdfSelection" aria-label="Choose League Rules document"><small id="rulesPdfSelection" class="muted">Tap Choose file and select a PDF, Word document, or image (maximum 20 MB).</small></div><button class="btn primary" id="uploadRulesPdf" type="submit">Upload / Replace File</button><p id="rulesPdfUploadStatus" class="muted small" aria-live="polite"></p></form>'+(rulesPdfAvailable?'<button class="btn" id="deleteRulesPdf" style="margin-top:10px">Delete current PDF</button>':'')+'</div>':'';
  let preview='';
  if(rulesPdfAvailable&&rulesPdfUrl){
   if(rulesPdfMime==='application/pdf')preview='<iframe class="rules-pdf-frame" title="Arena League rules document" src="'+esc(rulesPdfUrl)+'#toolbar=0&navpanes=0&scrollbar=1&view=FitH" loading="lazy" referrerpolicy="no-referrer"></iframe>';
@@ -406,16 +407,7 @@ $('#notificationPanel').addEventListener('click',e=>{const t=e.target.closest('[
 document.addEventListener('click',e=>{if(!e.target.closest('#notificationWrap')){const p=$('#notificationPanel');if(p)p.hidden=true;}});
 $('#nav').addEventListener('click',e=>{let b=e.target.closest('button[data-tab]');if(b){let next=b.dataset.tab;if(!session&&next!=='overview'&&next!=='account'&&next!=='rules'&&next!=='warnings'&&!(guestAccess&&next==='guesttable'))return;tab=next;render()}});
 document.addEventListener('change',e=>{if(e.target?.id==='profilePhotoInput'){profilePhotoFile=e.target.files?.[0]||null;const status=$('#profilePhotoStatus'),save=$('#saveProfilePhoto');if(status)status.textContent=profilePhotoFile?'Selected: '+profilePhotoFile.name:'Choose a JPG, PNG or WEBP image up to 5 MB.';if(save)save.disabled=!profilePhotoFile;}if(e.target?.id==='profileWallpaperInput'){profileWallpaperFile=e.target.files?.[0]||null;const save=$('#saveProfileWallpaper');if(save)save.disabled=!profileWallpaperFile;}if(e.target?.id==='accountWallpaperInput'||e.target?.id==='siteWallpaperInput'){profileWallpaperFile=e.target.files?.[0]||null;const save=$('#saveSiteWallpaper');if(save)save.disabled=!profileWallpaperFile;}if(e.target?.id==='prizeFileInput'){prizeFile=e.target.files?.[0]||null;const status=$('#prizeFileStatus'),button=$('#uploadPrizeFile');if(status)status.textContent=prizeFile?'Selected file: '+prizeFile.name+' ('+(prizeFile.size/1024/1024).toFixed(2)+' MB)':'No file selected. Choose a file from your phone.';if(button)button.disabled=!prizeFile;}
- if(e.target?.id==='rulesPdfFile'){
-  const file=e.target.files?.[0]||null;
-  selectedRulesFile=file;
-  const label=document.querySelector('#rulesPdfSelection');
-  const button=document.querySelector('#uploadRulesPdf');
-  const status=document.querySelector('#rulesPdfUploadStatus');
-  if(label)label.textContent=file?'Selected file: '+file.name+' ('+(file.size/1024/1024).toFixed(2)+' MB)':'No file selected.';
-  if(button)button.disabled=!file;
-  if(status)status.textContent='';
- }
+ if(e.target?.id==='rulesPdfFile')window.handleRulesPdfSelection(e.target);
 },true);
 document.addEventListener('submit',async e=>{
  if(e.target.id==='seasonRosterForm'){
