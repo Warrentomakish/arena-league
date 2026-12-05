@@ -248,12 +248,13 @@ async function claimArenaLoginSession(showMessage=true){
 }
 async function pollArenaAdminLoginAttempts(){
  if(profile?.role!=='admin'||!session)return;
- const {data,error}=await supabaseClient.from('arena_login_attempts').select('attempt_id,account_email,player_name,attempted_at').gt('attempted_at',arenaAdminLoginCursor).order('attempted_at',{ascending:true}).limit(20);
+ const {data,error}=await supabaseClient.from('arena_login_attempts').select('attempt_id,account_email,player_name,attempted_at').is('acknowledged_at',null).order('attempted_at',{ascending:true}).limit(20);
  if(error){console.warn('Could not check blocked login attempts:',error);return;}
  for(const attempt of (data||[])){
-  arenaAdminLoginCursor=attempt.attempted_at;
   const who=attempt.player_name||attempt.account_email||'Unknown account';
   alert('SECURITY ALERT: A second-device login was blocked for '+who+(attempt.account_email?' ('+attempt.account_email+')':'')+'. Time: '+new Date(attempt.attempted_at).toLocaleString()+'. The existing device remains signed in.');
+  const {error:ackError}=await supabaseClient.from('arena_login_attempts').update({acknowledged_at:new Date().toISOString()}).eq('attempt_id',attempt.attempt_id).is('acknowledged_at',null);
+  if(ackError){console.warn('Could not acknowledge blocked login alert:',ackError);return;}
  }
 }
 function startArenaAdminLoginAlerts(){
