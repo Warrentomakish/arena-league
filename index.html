@@ -297,7 +297,7 @@ async function loadData(){
    supabaseClient.from('arena_standings').select('*').order('points',{ascending:false}).order('goal_difference',{ascending:false}).order('goals_for',{ascending:false}),
    supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path'),
    supabaseClient.from('arena_settings').select('current_matchday,matchday_released_at').eq('setting_id',1).single(),
-   supabaseClient.from('arena_announcements').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:false}),
+   supabaseClient.from('arena_announcements').select('*').order('created_at',{ascending:false}),
    supabaseClient.from('arena_announcement_replies').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:true})
   ]);
   for(const x of [pr,fr,mr,sr,profilesRes,settingsRes,ar,replyRes])if(x.error)throw x.error;
@@ -312,7 +312,7 @@ async function loadData(){
   supabaseClient.from('profiles').select('user_id,player_id,role,account_status,account_action_reason').eq('user_id',session.user.id).maybeSingle(),
   supabaseClient.rpc('arena_registration_status'),
   supabaseClient.from('arena_settings').select('current_matchday,matchday_released_at').eq('setting_id',1).single(),
-  supabaseClient.from('arena_announcements').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:false}),
+  supabaseClient.from('arena_announcements').select('*').order('created_at',{ascending:false}),
   supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path'),
   supabaseClient.from('arena_announcement_replies').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:true})
  ]);
@@ -513,13 +513,12 @@ function announcementAuthor(a){if(session?.user?.id===a.created_by&&profile?.rol
 function replyAuthor(r){if(session?.user?.id===r.created_by&&profile?.role==='admin')return 'League Admin';const author=profileRows.find(p=>p.user_id===r.created_by);if(!author)return 'Arena League member';return author.role==='admin'?'League Admin':playerName(author.player_id);}
 function announcementsHTML(){
  const guest=!session||!profile,cutoff=Date.now()-24*60*60*1000;
- announcements=announcements.filter(a=>new Date(a.created_at).getTime()>cutoff);
- announcementReplies=announcementReplies.filter(r=>new Date(r.created_at).getTime()>cutoff&&announcements.some(a=>a.announcement_id===r.announcement_id));
- const composer=guest?'':'<div class="card announcement-compose"><div class="eyebrow">LEAGUE COMMUNITY</div><h2>Share something with the league</h2><p class="muted">Posts and replies automatically disappear 24 hours after they are sent.</p><form id="announcementForm"><div class="field"><label>POST TITLE</label><input name="title" maxlength="120" placeholder="Give your post a short title" required></div><div class="field"><label>YOUR MESSAGE</label><textarea name="message" maxlength="3000" rows="5" placeholder="Write something for the other players..." required></textarea></div><button class="btn primary announce-send">📣 SHARE WITH EVERYONE</button></form></div>';
+
+ const composer=guest?'':'<div class="card announcement-compose"><div class="eyebrow">LEAGUE COMMUNITY</div><h2>Share something with the league</h2><p class="muted">Posts and replies remain available until an administrator deletes them.</p><form id="announcementForm"><div class="field"><label>POST TITLE</label><input name="title" maxlength="120" placeholder="Give your post a short title" required></div><div class="field"><label>YOUR MESSAGE</label><textarea name="message" maxlength="3000" rows="5" placeholder="Write something for the other players..." required></textarea></div><button class="btn primary announce-send">📣 SHARE WITH EVERYONE</button></form></div>';
  const feed=announcements.length?announcements.map(a=>{
   const replies=announcementReplies.filter(r=>r.announcement_id===a.announcement_id);
   return '<article class="announcement-card"><div class="row"><span class="tag">'+esc(announcementAuthor(a))+'</span><span class="muted">'+new Date(a.created_at).toLocaleString()+'</span></div><h3>'+esc(a.title)+'</h3><p>'+esc(a.message).replace(/\\n/g,'<br>')+'</p><div class="announcement-replies">'+(replies.length?replies.map(r=>'<div class="announcement-reply"><div class="row"><span class="tag">'+esc(replyAuthor(r))+'</span><span class="muted">'+new Date(r.created_at).toLocaleString()+'</span></div><p>'+esc(r.message).replace(/\\n/g,'<br>')+'</p>'+(profile?.role==='admin'?'<button class="btn small danger" data-delete-reply="'+r.reply_id+'">Delete reply</button>':'')+'</div>').join(''):'<p class="muted small">No replies yet.</p>')+'</div>'+(guest?'':'<form class="reply-form" data-reply-form="'+a.announcement_id+'"><textarea name="reply" maxlength="3000" rows="2" placeholder="Write a reply..." required></textarea><button class="btn small primary">Reply</button></form>')+(profile?.role==='admin'?'<div class="actions"><button class="btn small danger" data-delete-announcement="'+a.announcement_id+'">Delete post</button></div>':'')+'</article>';
- }).join(''):'<div class="empty">No announcements have been posted in the last 24 hours.</div>';
+ }).join(''):'<div class="empty">No announcements have been posted yet.</div>';
  return (guest?'<section class="card"><div class="eyebrow">GUEST VIEW · READ ONLY</div><h2>📢 League Announcements</h2><p class="muted">Guests can read announcements and replies, but cannot post, reply or delete anything.</p></section>':'')+composer+'<section class="card"><div class="row"><h2>League posts</h2><span class="tag">'+announcements.length+' POSTS</span></div>'+feed+'</section>';
 }
 
@@ -637,7 +636,7 @@ document.addEventListener('click',async e=>{
   if(response?.error)throw response.error;
  });
 });
-setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;if(tab==='announcements'){setBadge();renderNotifications();}else render();}).catch(()=>{});}if(session&&tab==='announcements'){announcements=announcements.filter(a=>Date.now()-new Date(a.created_at).getTime()<24*60*60*1000);}},5000);
+setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;if(tab==='announcements'){setBadge();renderNotifications();}else render();}).catch(()=>{});}},5000);
 function loadSupabaseLibrary(){
  const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
  let index=0;
