@@ -295,7 +295,7 @@ async function loadData(){
    supabaseClient.from('fixtures').select('fixture_id,matchday,home_player_id,away_player_id').order('matchday').order('fixture_id'),
    supabaseClient.from('match_reports').select('report_id,fixture_id,home_score,away_score,status,created_at,updated_at').eq('status','admin_approved').order('created_at',{ascending:false}),
    supabaseClient.from('arena_standings').select('*').order('points',{ascending:false}).order('goal_difference',{ascending:false}).order('goals_for',{ascending:false}),
-   supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path').eq('role','player'),
+   supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path'),
    supabaseClient.from('arena_settings').select('current_matchday,matchday_released_at').eq('setting_id',1).single(),
    supabaseClient.from('arena_announcements').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:false}),
    supabaseClient.from('arena_announcement_replies').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:true})
@@ -509,8 +509,8 @@ function resultsHTML(){
  let cards=visibleReports.length?visibleReports.map(r=>{let f=fixtures.find(x=>x.fixture_id===r.fixture_id);if(!f)return '';let rejected=r.status==='disputed';let locked=r.status==='admin_rejected';return '<div class="pending"><div class="row"><b>'+esc(playerName(f.home_player_id))+' '+r.home_score+' – '+r.away_score+' '+esc(playerName(f.away_player_id))+'</b><span class="tag">'+esc(r.status.replace('_',' ').toUpperCase())+'</span></div><p class="muted">Matchday '+f.matchday+' · '+esc(statusText[r.status]||r.status)+'</p>'+(rejected?'<div class="notice warning">'+esc(playerName(r.rejected_by_player_id))+' rejected this score.</div>':'')+resultHistoryHTML(r)+'</div>'}).join(''):'<div class="empty">No results have been submitted for your fixtures yet.</div>';
  return (isAdmin?'<div class="card"><h2>League-wide result activity</h2><p class="muted">Full record of every player submission, opponent decision and administrator decision.</p>'+cards+'</div>': '<div class="grid">'+form+awaiting+'</div><div class="card" style="margin-top:14px"><h2>League-wide result activity</h2><p class="muted">All signed-in players can follow every submitted score, confirmation, rejection and administrator decision across the league.</p>'+cards+'</div>');
 }
-function announcementAuthor(a){const author=profileRows.find(p=>p.user_id===a.created_by);if(!author)return 'Arena League member';return author.role==='admin'?'Dobler':playerName(author.player_id);}
-function replyAuthor(r){const author=profileRows.find(p=>p.user_id===r.created_by);if(!author)return 'Arena League member';return author.role==='admin'?'Dobler':playerName(author.player_id);}
+function announcementAuthor(a){if(session?.user?.id===a.created_by&&profile?.role==='admin')return 'League Admin';const author=profileRows.find(p=>p.user_id===a.created_by);if(!author)return 'Arena League member';return author.role==='admin'?'League Admin':playerName(author.player_id);}
+function replyAuthor(r){if(session?.user?.id===r.created_by&&profile?.role==='admin')return 'League Admin';const author=profileRows.find(p=>p.user_id===r.created_by);if(!author)return 'Arena League member';return author.role==='admin'?'League Admin':playerName(author.player_id);}
 function announcementsHTML(){
  const guest=!session||!profile,cutoff=Date.now()-24*60*60*1000;
  announcements=announcements.filter(a=>new Date(a.created_at).getTime()>cutoff);
