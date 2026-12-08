@@ -443,7 +443,27 @@ function profilesHTML(){
 }
 function matchReport(f){return reports.find(r=>r.fixture_id===f.fixture_id)}
 function fixtureLine(f){let r=matchReport(f),official=r?.status==='admin_approved',blank=f.admin_status==='blank';return `<div class="fixture"><div class="team"><b>${esc(playerName(f.home_player_id))}</b></div><div class="vs">${blank?'BLANK':official?`${r.home_score} – ${r.away_score}`:'VS'}</div><div class="team"><b>${esc(playerName(f.away_player_id))}</b></div></div>`}
-function tableHTML(){return `<div class="card player-standings-card"><div class="player-standings-head"><h2>🏆 ARENA LEAGUE TABLE</h2><p>${esc(activeSeason?.season_name||'LEAGUE SEASON 1').toUpperCase()} · OFFICIAL STANDINGS · ${standings.length} CLUBS</p></div><div class="player-standings-wrap"><table class="player-standings-table"><thead><tr><th class="pos">POS</th><th class="club clubhead">PLAYER</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>PTS</th></tr></thead><tbody>${standings.map((p,i)=>`<tr><td class="pos"><span class="rank-top">${i+1}</span></td><td class="club">${esc(p.username)}</td><td>${p.played}</td><td>${p.wins}</td><td>${p.draws}</td><td>${p.losses}</td><td>${p.goals_for}</td><td>${p.goals_against}</td><td class="gd-positive">${p.goal_difference>0?'+':''}${p.goal_difference}</td><td class="pts">${p.points}</td></tr>`).join('')}</tbody></table></div><div class="player-standings-legend"><span><i></i> Champion position</span><span>W Win · D Draw · L Loss</span><span>3 pts win · 1 pt draw</span></div></div>`}
+function getDisplayStandings(){
+ if(standings.length)return standings;
+ const rows=(roster||[]).map(p=>({player_id:p.player_id,username:p.username,played:0,wins:0,draws:0,losses:0,goals_for:0,goals_against:0,goal_difference:0,points:0}));
+ const byId=new Map(rows.map(p=>[p.player_id,p]));
+ for(const report of (reports||[])){
+  if(report.status!=='admin_approved')continue;
+  const fixture=(fixtures||[]).find(f=>f.fixture_id===report.fixture_id);
+  if(!fixture||fixture.admin_status==='blank')continue;
+  const home=byId.get(fixture.home_player_id),away=byId.get(fixture.away_player_id);
+  if(!home||!away)continue;
+  const hs=Number(report.home_score),as=Number(report.away_score);
+  if(!Number.isFinite(hs)||!Number.isFinite(as))continue;
+  for(const [p,gf,ga] of [[home,hs,as],[away,as,hs]]){
+   p.played++;p.goals_for+=gf;p.goals_against+=ga;
+   if(gf>ga){p.wins++;p.points+=3;}else if(gf===ga){p.draws++;p.points++;}else p.losses++;
+  }
+ }
+ for(const p of rows)p.goal_difference=p.goals_for-p.goals_against;
+ return rows.sort((a,b)=>b.points-a.points||b.goal_difference-a.goal_difference||b.goals_for-a.goals_for||a.username.localeCompare(b.username));
+}
+function tableHTML(){const tableRows=getDisplayStandings();return `<div class="card player-standings-card"><div class="player-standings-head"><h2>🏆 ARENA LEAGUE TABLE</h2><p>${esc(activeSeason?.season_name||'LEAGUE SEASON 1').toUpperCase()} · OFFICIAL STANDINGS · ${tableRows.length} PLAYERS</p></div><div class="player-standings-wrap"><table class="player-standings-table"><thead><tr><th class="pos">POS</th><th class="club clubhead">PLAYER</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>PTS</th></tr></thead><tbody>${tableRows.map((p,i)=>`<tr><td class="pos"><span class="rank-top">${i+1}</span></td><td class="club">${esc(p.username)}</td><td>${p.played}</td><td>${p.wins}</td><td>${p.draws}</td><td>${p.losses}</td><td>${p.goals_for}</td><td>${p.goals_against}</td><td class="gd-positive">${p.goal_difference>0?'+':''}${p.goal_difference}</td><td class="pts">${p.points}</td></tr>`).join('')}</tbody></table></div><div class="player-standings-legend"><span><i></i> Champion position</span><span>W Win · D Draw · L Loss</span><span>3 pts win · 1 pt draw</span></div></div>`}
 async function refreshPrizeFile(){
 prizeFileAvailable=false;prizeFileUrl=null;prizeFileName=null;prizeFileMime=null;
 const {data,error}=await supabaseClient.storage.from('arena-prize-ladder').list('',{search:'current-file',limit:5});if(error)throw error;
