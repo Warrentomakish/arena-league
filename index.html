@@ -298,10 +298,12 @@ function showStartupError(error){
 }
 document.addEventListener('click',e=>{if(e.target?.id==='retryConnection')init();});
 let arenaDataLoadPromise=null;
-async function loadData(){
+function loadData(){
+ if(!arenaDataLoadPromise)arenaDataLoadPromise=loadDataInternal().finally(()=>{arenaDataLoadPromise=null;});
+ return arenaDataLoadPromise;
+}
+async function loadDataInternal(){
  if(!supabaseClient)return;
- if(arenaDataLoadPromise)return arenaDataLoadPromise;
- arenaDataLoadPromise=(async()=>{
  if(!session){
   const [pr,fr,mr,sr,profilesRes,settingsRes,ar,replyRes]=await Promise.all([
    supabaseClient.from('league_players').select('player_id,player_number,username,active_roster').eq('active_roster',true).order('player_id'),
@@ -482,9 +484,6 @@ async function refreshRulesPdf(){
  const {data:link,error:linkError}=await supabaseClient.storage.from('league-rules').createSignedUrl('current.pdf',3600);
  if(linkError)throw linkError;
  rulesPdfUrl=link.signedUrl;
-
- })();
- try{return await arenaDataLoadPromise;}finally{arenaDataLoadPromise=null;}
 }
 function archivedSeasonsHTML(){if(!session)return '';const old=seasons.filter(x=>x.status==='archived');if(!old.length)return '';return '<section class="card" style="margin-top:14px"><h2>Archived seasons</h2><p class="muted">Past seasons are preserved for reference.</p>'+old.map(x=>{const a=x.archive_data||{},players=a.players||[],fixtures=a.fixtures||[],reports=a.reports||[];return '<details class="pending"><summary><b>'+esc(x.season_name)+'</b> · '+players.length+' players · '+fixtures.length+' fixtures</summary><div class="tablewrap"><table><thead><tr><th>Player</th><th>Played</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr></thead><tbody>'+players.map(p=>{const played=reports.filter(r=>r.status==='admin_approved'&&fixtures.some(f=>f.fixture_id===r.fixture_id&&(f.home_player_id===p.player_id||f.away_player_id===p.player_id)));let w=0,d=0,l=0,pts=0,gf=0,ga=0;for(const r of played){const f=fixtures.find(z=>z.fixture_id===r.fixture_id),home=f.home_player_id===p.player_id,forG=home?r.home_score:r.away_score,against=home?r.away_score:r.home_score;gf+=forG;ga+=against;if(forG>against){w++;pts+=3}else if(forG===against){d++;pts++}else l++;}return '<tr><td>'+esc(p.username)+'</td><td>'+played.length+'</td><td>'+w+'</td><td>'+d+'</td><td>'+l+'</td><td>'+pts+'</td></tr>';}).join('')+'</tbody></table></div></details>';}).join('')+'</section>'}
 function arenaCountdownMarkup(deadline){
