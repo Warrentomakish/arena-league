@@ -330,7 +330,7 @@ async function loadDataInternal(){
   supabaseClient.from('arena_announcements').select('*').order('created_at',{ascending:false}),
   supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path'),
   supabaseClient.from('arena_announcement_replies').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:true}),
-  supabaseClient.from('arena_warnings').select('warning_id,player_id,fixture_id,source,reason,created_at').order('created_at',{ascending:true})
+  supabaseClient.from('arena_warnings').select('warning_id,player_id,fixture_id,source,reason,created_at,removed_at,removed_by,removal_reason').order('created_at',{ascending:true})
  ]);
  for(const x of [pr,fr,mr,er,sr,rr,reg,settings,ar,profilesRes,replyRes,warningBroadcastRes])if(x.error)throw x.error;
  const requestRes=await supabaseClient.from('arena_submission_requests').select('*').order('created_at',{ascending:false});if(requestRes.error)throw requestRes.error;submissionRequests=requestRes.data||[];const seasonRes=await supabaseClient.from('arena_seasons').select('season_id,season_number,season_name,status,roster_limit,started_at,completed_at,archive_data').order('season_number',{ascending:false});if(seasonRes.error)throw seasonRes.error;seasons=seasonRes.data||[];activeSeason=seasons.find(x=>x.status==='active')||null;
@@ -357,7 +357,7 @@ function updateWarningBroadcastQueue(){
  if(!session?.user?.id||!profile)return;
  let last=0;try{last=Number(localStorage.getItem('arena_warning_broadcast_seen_'+session.user.id)||0);}catch(e){}
  const known=new Set(warningPopupRows.map(w=>Number(w.warning_id)));
- const fresh=warningBroadcastRows.filter(w=>Number(w.warning_id)>last&&!known.has(Number(w.warning_id)));
+ const fresh=warningBroadcastRows.filter(w=>!w.removed_at&&Number(w.warning_id)>last&&!known.has(Number(w.warning_id)));
  if(fresh.length)warningPopupRows.push(...fresh);
 }
 function buildNotifications(){
@@ -642,9 +642,13 @@ function warningsHTML(){
 }
 function warningAdminHTML(){
  if(profile?.role!=='admin')return '';
- return '<section class="card" style="margin-top:14px"><div class="row"><h2>Issue a player warning</h2><span class="tag">ADMIN ONLY</span></div><p class="muted">The third warning automatically suspends the player until you reactivate their account.</p><form id="adminWarningForm"><div class="field"><label>PLAYER</label><select name="player_id" required><option value="">Choose a player</option>'+roster.map(p=>'<option value="'+p.player_id+'">'+esc(p.username)+'</option>').join('')+'</select></div><div class="field"><label>WARNING REASON</label><textarea name="reason" rows="3" maxlength="500" required placeholder="Explain why this warning is being issued"></textarea></div><button class="btn primary" type="submit">Issue warning</button></form></section>';
+ const active=warningBroadcastRows.filter(w=>!w.removed_at).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+ const removed=warningBroadcastRows.filter(w=>w.removed_at).slice().sort((a,b)=>new Date(b.removed_at)-new Date(a.removed_at));
+ const playerLabel=id=>{const p=roster.find(x=>Number(x.player_id)===Number(id));return p?.username||('Player '+id);};
+ const activeRows=active.map(w=>'<tr><td>'+esc(playerLabel(w.player_id))+'</td><td>'+esc(w.reason)+'</td><td>'+new Date(w.created_at).toLocaleString()+'</td><td><button class="btn small danger" type="button" data-remove-warning="'+w.warning_id+'">Remove warning</button></td></tr>').join('');
+ const removedRows=removed.map(w=>'<tr><td>'+esc(playerLabel(w.player_id))+'</td><td>'+esc(w.reason)+'</td><td>'+esc(w.removal_reason||'No reason recorded')+'</td><td>'+new Date(w.removed_at).toLocaleString()+'</td></tr>').join('');
+ return '<section class="card" style="margin-top:14px"><div class="row"><h2>Issue a player warning</h2><span class="tag">ADMIN ONLY</span></div><p class="muted">The third active warning automatically suspends the player until you reactivate the account. Removed warnings remain in the audit history.</p><form id="adminWarningForm"><div class="field"><label>PLAYER</label><select name="player_id" required><option value="">Choose a player</option>'+roster.map(p=>'<option value="'+p.player_id+'">'+esc(p.username)+'</option>').join('')+'</select></div><div class="field"><label>WARNING REASON</label><textarea name="reason" rows="3" maxlength="500" required placeholder="Explain why this warning is being issued"></textarea></div><button class="btn primary" type="submit">Issue warning</button></form><div class="divider"></div><h3>Active warnings ('+active.length+')</h3>'+(active.length?'<div class="table-wrap"><table><thead><tr><th>Player</th><th>Warning reason</th><th>Issued</th><th>Action</th></tr></thead><tbody>'+activeRows+'</tbody></table></div>':'<p class="muted">There are no active warnings.</p>')+'<h3 style="margin-top:18px">Removed warning history ('+removed.length+')</h3>'+(removed.length?'<div class="table-wrap"><table><thead><tr><th>Player</th><th>Original warning</th><th>Removal reason</th><th>Removed</th></tr></thead><tbody>'+removedRows+'</tbody></table></div>':'<p class="muted">No warnings have been removed.</p>')+'</section>';
 }
-
 function seasonAdminHTML(){
  if(profile?.role!=='admin')return '';
  const started=!!(activeSeason?.started_at||matchdayReleasedAt||reports.length);
@@ -719,6 +723,18 @@ document.addEventListener('submit',async e=>{
  }
 });
 document.addEventListener('click',async e=>{
+ const removeWarning=e.target.closest('[data-remove-warning]');
+ if(removeWarning){
+  if(profile?.role!=='admin'){alert('Administrator access only.');return;}
+  const warningId=Number(removeWarning.dataset.removeWarning);
+  const reason=prompt('Enter the reason for removing this warning (at least 5 characters):');
+  if(reason===null)return;
+  if(reason.trim().length<5||reason.trim().length>500){alert('Enter a removal reason between 5 and 500 characters.');return;}
+  if(!confirm('Remove this warning from the active disciplinary count? The original warning and your removal reason will remain in the audit history.'))return;
+  await act(async()=>{const {data,error}=await supabaseClient.rpc('arena_admin_remove_warning',{p_warning_id:warningId,p_reason:reason.trim()});if(error)throw error;if(data?.success!==true)throw new Error('The warning could not be removed.');alert('Warning removed. The active warning count has been recalculated.');});
+  return;
+ }
+
  const lateAction=e.target.closest('[data-late-request-action]');if(lateAction){if(profile?.role!=='admin')return;const decision=lateAction.dataset.lateRequestAction,requestId=Number(lateAction.dataset.requestId);if(!confirm(decision==='approved'?'Approve this late submission request and allow the player to submit?':'Deny this request? The fixture will remain blank.'))return;await act(async()=>{const {error}=await supabaseClient.rpc('review_late_arena_submission',{p_request_id:requestId,p_decision:decision});if(error)throw error;alert(decision==='approved'?'Request approved. The player can now submit the result.':'Request denied. The fixture remains blank.');});return;}
  if(e.target?.id==='startSeason'){if(profile?.role!=='admin'||!confirm('Start '+(activeSeason?.season_name||'this season')+' and release Matchday 1 to all players? The roster will be locked.'))return;await act(async()=>{const {error}=await supabaseClient.rpc('arena_start_season');if(error)throw error;alert('Season started. Matchday 1 is now live.');});return;}
  if(e.target?.id==='addRosterRow'){if(profile?.role!=='admin')return;const wrap=document.querySelector('#rosterEditRows');if(!wrap)return;const row=document.createElement('div');row.className='roster-edit-row';row.style.cssText='display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0';row.innerHTML='<input type="hidden" name="player_id" value="0"><input aria-label="Player number" name="player_number" type="number" min="1" max="999999" required placeholder="Number"><input aria-label="Player username" name="username" maxlength="60" required placeholder="Username"><button class="btn small danger" type="button" data-remove-roster-row>Remove</button>';wrap.appendChild(row);return;}
