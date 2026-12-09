@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded',function(){
 const players=['Odero','Ice','Emba','Bali','Collins','Musk','Mikey','Manucho','Isaac','Munga','Karacter','Jeff','Lameck','Clem','Dante','Iannoh'];
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rounds=(()=>{let a=[...players],out=[];for(let r=0;r<15;r++){let games=[];for(let i=0;i<8;i++)games.push({round:r+1,home:r%2?a[15-i]:a[i],away:r%2?a[i]:a[15-i]});out.push(games);a=[a[0],a[15],...a.slice(1,15)];}return out;})();
-let supabaseClient=null, session=null, profile=null, warningBroadcastRows=[], warningPopupRows=[], disciplinaryEventRows=[], disciplinaryPopupRows=[], warningPopupOpen=false, notifications=[], notificationCount=0, previousNotificationKeys=null, soundEnabled=true, matchdayReleasedAt=null, adminAccounts=[], profileRows=[], profilePhotoFile=null, profileWallpaperFile=null, prizeFile=null, prizeFileUrl=null, prizeFileName=null, prizeFileMime=null, prizeFileAvailable=false, guestAccess=false, rulesPdfAvailable=false, rulesPdfUrl=null, rulesPdfMime=null, selectedRulesFile=null, warningCounts=[], submissionRequests=[], adminAudit=[], arenaAccessActivity=[], securityAlerts=[], arenaActivityRecorded=false, roster=[], fixtures=[], reports=[], resultEvents=[], standings=[], announcements=[], registrationStatus={registered_count:0,registration_open:true}, currentMatchday=1, matchdayReleases=[], seasons=[], activeSeason=null, tab='overview', busy=false, recoveryMode=false;
+let supabaseClient=null, session=null, profile=null, warningBroadcastRows=[], warningPopupRows=[], disciplinaryEventRows=[], disciplinaryPopupRows=[], warningPopupOpen=false, warningSeenByUser={}, disciplinarySeenByUser={}, notifications=[], notificationCount=0, previousNotificationKeys=null, soundEnabled=true, matchdayReleasedAt=null, adminAccounts=[], profileRows=[], profilePhotoFile=null, profileWallpaperFile=null, prizeFile=null, prizeFileUrl=null, prizeFileName=null, prizeFileMime=null, prizeFileAvailable=false, guestAccess=false, rulesPdfAvailable=false, rulesPdfUrl=null, rulesPdfMime=null, selectedRulesFile=null, warningCounts=[], submissionRequests=[], adminAudit=[], arenaAccessActivity=[], securityAlerts=[], arenaActivityRecorded=false, roster=[], fixtures=[], reports=[], resultEvents=[], standings=[], announcements=[], registrationStatus={registered_count:0,registration_open:true}, currentMatchday=1, matchdayReleases=[], seasons=[], activeSeason=null, tab='overview', busy=false, recoveryMode=false;
 window.handleArenaFileSelection=function(input){
  const id=input?.id,file=input?.files?.[0]||null;
  const imageTypes=['image/jpeg','image/png','image/webp'];
@@ -350,21 +350,25 @@ function renderWarningBroadcast(){
  overlay.innerHTML='<section class="warning-broadcast-modal"><div class="warning-broadcast-meta">ARENA LEAGUE · LEAGUE-WIDE DISCIPLINARY ALERT</div><h2 id="warningBroadcastTitle">' + (disciplinaryPopupRows.length ? '🚨 PLAYER REMOVED FROM THE LEAGUE' : '⚠️ PLAYER WARNING ISSUED') + '</h2><p>This official disciplinary decision is being announced to all league members.</p>'+removalItems+warningItems+'<button class="btn primary" id="acknowledgeWarningBroadcast">I understand · Continue to league</button></section>';
  host.appendChild(overlay);
  overlay.querySelector('#acknowledgeWarningBroadcast').addEventListener('click',()=>{
+  const uid=session?.user?.id;
   const latest=warningPopupRows.reduce((m,w)=>Math.max(m,Number(w.warning_id)||0),0),latestEvent=disciplinaryPopupRows.reduce((m,w)=>Math.max(m,Number(w.event_id)||0),0);
-  try{localStorage.setItem('arena_warning_broadcast_seen_'+session.user.id,String(latest));localStorage.setItem('arena_disciplinary_broadcast_seen_'+session.user.id,String(latestEvent));}catch(e){}
+  if(uid){
+   if(latest>0){warningSeenByUser[uid]=Math.max(Number(warningSeenByUser[uid]||0),latest);try{localStorage.setItem('arena_warning_broadcast_seen_'+uid,String(warningSeenByUser[uid]));}catch(e){}}
+   if(latestEvent>0){disciplinarySeenByUser[uid]=Math.max(Number(disciplinarySeenByUser[uid]||0),latestEvent);try{localStorage.setItem('arena_disciplinary_broadcast_seen_'+uid,String(disciplinarySeenByUser[uid]));}catch(e){}}
+  }
   warningPopupRows=[];disciplinaryPopupRows=[];overlay.remove();warningPopupOpen=false;
  });
 }
 function updateWarningBroadcastQueue(){
  if(!session?.user?.id||!profile)return;
- let last=0;try{last=Number(localStorage.getItem('arena_warning_broadcast_seen_'+session.user.id)||0);}catch(e){}
+ let last=Number(warningSeenByUser[session.user.id]||0);try{last=Math.max(last,Number(localStorage.getItem('arena_warning_broadcast_seen_'+session.user.id)||0));}catch(e){}
  const known=new Set(warningPopupRows.map(w=>Number(w.warning_id)));
  const fresh=warningBroadcastRows.filter(w=>!w.removed_at&&Number(w.warning_id)>last&&!known.has(Number(w.warning_id)));
  if(fresh.length)warningPopupRows.push(...fresh);
 }
 function updateDisciplinaryBroadcastQueue(){
  if(!session?.user?.id||!profile)return;
- let last=0;try{last=Number(localStorage.getItem('arena_disciplinary_broadcast_seen_'+session.user.id)||0);}catch(e){}
+ let last=Number(disciplinarySeenByUser[session.user.id]||0);try{last=Math.max(last,Number(localStorage.getItem('arena_disciplinary_broadcast_seen_'+session.user.id)||0));}catch(e){}
  const known=new Set(disciplinaryPopupRows.map(e=>Number(e.event_id)));
  const fresh=disciplinaryEventRows.filter(e=>Number(e.event_id)>last&&!known.has(Number(e.event_id)));
  if(fresh.length){disciplinaryPopupRows.push(...fresh);playNotificationBeep();}
