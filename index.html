@@ -285,7 +285,7 @@ async function init(){
   const auth=await timeout(supabaseClient.auth.getSession(),'Secure sign-in connection');
   session=auth.data?.session||null;
   setBadge();
-  if(session){const permitted=await timeout(claimArenaLoginSession(),'Secure session verification',12000);if(!permitted){await timeout(loadData(),'Arena League data connection',18000);setBadge();render();return;}}
+  if(session){const permitted=await timeout(claimArenaLoginSession(),'Secure session verification',12000);if(!permitted){await timeout(loadData(),'Arena League data connection',45000);setBadge();render();return;}}
   if(!window.__arenaAuthListener){window.__arenaAuthListener=true;supabaseClient.auth.onAuthStateChange((event,nextSession)=>{session=nextSession;if(event==='PASSWORD_RECOVERY')recoveryMode=true;else if(event==='USER_UPDATED'||event==='SIGNED_OUT')recoveryMode=false;setTimeout(async()=>{try{if(event==='SIGNED_IN'&&nextSession){const permitted=await claimArenaLoginSession();if(!permitted)return;}await loadData();setBadge();render();startArenaAdminLoginAlerts();}catch(e){showStartupError(e);}},0)});}
   await timeout(loadData(),'Arena League data connection',18000);
   setBadge();render();startArenaAdminLoginAlerts();
