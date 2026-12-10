@@ -55,9 +55,9 @@ th{color:#c7e4d1}tbody tr:nth-child(odd){background:#ffffff06}
 
 /* Arena League: cinematic football championship look */
 :root{--bg:#090d18;--panel:#141b2d;--panel2:#202b45;--line:#35415f;--text:#f8f9ff;--muted:#b5bfd6;--lime:#ffd166;--gold:#ffb347;--red:#ff657a}
-body{background:#080d18 url('https://www.laufen.de/files/laufen.de/000_NEU/021_SEO_Beitraege_Fotos/2022_10_15_thomas-serer-r-xKieMqL34-unsplash.jpg') center top/cover fixed no-repeat}
+body{background:radial-gradient(ellipse at 50% -18%,rgba(90,108,145,.32),transparent 42%),linear-gradient(180deg,#10182b,#080d18 72%);background-attachment:scroll}
 body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(5,9,20,.62),rgba(7,11,22,.94) 42%,#080d18 100%);z-index:-1;pointer-events:none}
-.hero{min-height:340px;padding:clamp(26px,5vw,58px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(100deg,rgba(8,13,28,.92),rgba(25,35,63,.55)),url('https://www.laufen.de/files/laufen.de/000_NEU/021_SEO_Beitraege_Fotos/2022_10_15_thomas-serer-r-xKieMqL34-unsplash.jpg') center 48%/cover;border:1px solid #687ba9;box-shadow:0 24px 65px #0009}
+.hero{min-height:340px;padding:clamp(26px,5vw,58px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(100deg,rgba(8,13,28,.97),rgba(25,35,63,.88)),radial-gradient(ellipse at 78% 45%,rgba(255,177,109,.16),transparent 34%);border:1px solid #687ba9;box-shadow:0 24px 65px #0009}
 .hero:after{content:'⚽';font-size:clamp(110px,22vw,230px);right:4%;top:10%;opacity:.2;filter:drop-shadow(0 8px 22px #000)}
 .hero h1{font-size:clamp(42px,8vw,76px);letter-spacing:-.055em;text-shadow:0 5px 28px #000}
 .eyebrow{color:#ffd166}.crest{background:linear-gradient(145deg,#ffe29a,#ff7b54);color:#1c2030;box-shadow:0 0 26px #ff9d4d66}
@@ -257,7 +257,7 @@ async function claimArenaLoginSession(showMessage=true){
  return false;
 }
 async function pollArenaAdminLoginAttempts(){
- if(profile?.role!=='admin'||!session)return;
+ if(profile?.role!=='admin'||!session||document.visibilityState!=='visible'||!navigator.onLine)return;
  const {data,error}=await supabaseClient.from('arena_login_attempts').select('attempt_id,account_email,player_name,attempted_at').is('acknowledged_at',null).order('attempted_at',{ascending:true}).limit(20);
  if(error){console.warn('Could not check blocked login attempts:',error);return;}
  for(const attempt of (data||[])){
@@ -269,7 +269,7 @@ async function pollArenaAdminLoginAttempts(){
 }
 function startArenaAdminLoginAlerts(){
  if(arenaAdminLoginPoll)clearInterval(arenaAdminLoginPoll);
- if(profile?.role==='admin'){pollArenaAdminLoginAttempts();arenaAdminLoginPoll=setInterval(pollArenaAdminLoginAttempts,12000);}
+ if(profile?.role==='admin'){pollArenaAdminLoginAttempts();arenaAdminLoginPoll=setInterval(pollArenaAdminLoginAttempts,30000);}
  else if(arenaAdminLoginPoll){clearInterval(arenaAdminLoginPoll);arenaAdminLoginPoll=null;}
 }
 function notice(msg,kind='notice'){return `<div class="${kind}">${esc(msg)}</div>`}
@@ -794,7 +794,10 @@ document.addEventListener('click',async e=>{
  });
 });
 setInterval(()=>{updateOpponentCountdowns();},1000);
-setInterval(()=>{if(session&&!busy){const before=previousNotificationKeys;loadData().then(()=>{const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;if(tab==='announcements'){setBadge();renderNotifications();}else render();}).catch(()=>{});}},15000);
+async function refreshArenaLiveData(){if(!session||busy||document.visibilityState!=='visible'||!navigator.onLine)return;const before=previousNotificationKeys;try{await loadData();const next=buildNotifications(),keys=next.map(n=>n.key).sort().join('|');if(before!==null&&keys.split('|').filter(Boolean).some(k=>!before.split('|').includes(k)))playNotificationBeep();previousNotificationKeys=keys;if(tab==='announcements'){setBadge();renderNotifications();}else render();}catch(error){console.warn('Arena League background refresh failed:',error);}}
+setInterval(refreshArenaLiveData,60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshArenaLiveData();});
+window.addEventListener('online',refreshArenaLiveData);
 function loadSupabaseLibrary(){
  const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
  let index=0;
