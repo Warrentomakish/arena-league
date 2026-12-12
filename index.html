@@ -319,7 +319,7 @@ async function loadDataInternal(){
    supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path'),
    supabaseClient.from('arena_settings').select('current_matchday,matchday_released_at').eq('setting_id',1).single(),
    supabaseClient.from('arena_announcements').select('*').order('created_at',{ascending:false}),
-   supabaseClient.from('arena_announcement_replies').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:true})
+   supabaseClient.from('arena_announcement_replies').select('*').order('created_at',{ascending:true})
   ]);
   for(const x of [pr,fr,mr,sr,profilesRes,settingsRes,ar,replyRes])if(x.error)throw x.error;
   roster=pr.data||[];fixtures=fr.data||[];reports=mr.data||[];standings=sr.data||[];profileRows=profilesRes.data||[];currentMatchday=settingsRes.data?.current_matchday||1;matchdayReleasedAt=settingsRes.data?.matchday_released_at||null;profile=null;resultEvents=[];matchdayReleases=(await supabaseClient.from('arena_matchday_releases').select('season_id,matchday,released_at').order('matchday')).data||[];announcements=ar.data||[];announcementReplies=replyRes.data||[];await refreshStorageSafely();setBadge();return;
@@ -335,7 +335,7 @@ async function loadDataInternal(){
   supabaseClient.from('arena_settings').select('current_matchday,matchday_released_at').eq('setting_id',1).single(),
   supabaseClient.from('arena_announcements').select('*').order('created_at',{ascending:false}),
   supabaseClient.from('profiles').select('user_id,player_id,role,avatar_path,wallpaper_path'),
-  supabaseClient.from('arena_announcement_replies').select('*').gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString()).order('created_at',{ascending:true}),
+  supabaseClient.from('arena_announcement_replies').select('*').order('created_at',{ascending:true}),
   supabaseClient.from('arena_warnings').select('warning_id,player_id,fixture_id,source,reason,created_at,removed_at,removed_by,removal_reason').order('created_at',{ascending:true}),
   supabaseClient.from('arena_disciplinary_events').select('event_id,player_id,player_name,event_type,reason,warning_count,created_at').order('created_at',{ascending:true})
  ]);
