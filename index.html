@@ -513,22 +513,17 @@ function rulesHTML(){
  return controls+viewer;
 }
 async function refreshStorageSafely(){
- const timeout=(promise,reset)=>Promise.race([promise,new Promise(resolve=>setTimeout(()=>{reset();resolve();},7000))]).catch(()=>{reset();});
- await Promise.all([
-  timeout(refreshRulesPdf(),()=>{rulesPdfAvailable=false;rulesPdfUrl=null;rulesPdfMime=null;}),
-  timeout(refreshPrizeFile(),()=>{prizeFileAvailable=false;prizeFileUrl=null;prizeFileName=null;prizeFileMime=null;})
- ]);
+ const results=await Promise.allSettled([refreshRulesPdf(),refreshPrizeFile()]);
+ for(const result of results)if(result.status==='rejected')console.warn('Arena League document refresh failed; keeping the last known document state:',result.reason);
 }
 async function refreshRulesPdf(){
- rulesPdfAvailable=false;rulesPdfUrl=null;rulesPdfMime=null;
  const {data,error}=await supabaseClient.storage.from('league-rules').list('',{search:'current.pdf',limit:10});
  if(error)throw error;
- if(!(data||[]).some(x=>x.name==='current.pdf'))return;
- rulesPdfAvailable=true;
- rulesPdfMime=data.find(x=>x.name==='current.pdf')?.metadata?.mimetype||'application/pdf';
+ if(!(data||[]).some(x=>x.name==='current.pdf')){rulesPdfAvailable=false;rulesPdfUrl=null;rulesPdfMime=null;return;}
+ const mime=data.find(x=>x.name==='current.pdf')?.metadata?.mimetype||'application/pdf';
  const {data:link,error:linkError}=await supabaseClient.storage.from('league-rules').createSignedUrl('current.pdf',3600);
  if(linkError)throw linkError;
- rulesPdfUrl=link.signedUrl;
+ rulesPdfMime=mime;rulesPdfUrl=link.signedUrl;rulesPdfAvailable=true;
 }
 function archivedSeasonsHTML(){if(!session)return '';const old=seasons.filter(x=>x.status==='archived');if(!old.length)return '';return '<section class="card" style="margin-top:14px"><h2>Archived seasons</h2><p class="muted">Past seasons are preserved for reference.</p>'+old.map(x=>{const a=x.archive_data||{},players=a.players||[],fixtures=a.fixtures||[],reports=a.reports||[];return '<details class="pending"><summary><b>'+esc(x.season_name)+'</b> · '+players.length+' players · '+fixtures.length+' fixtures</summary><div class="tablewrap"><table><thead><tr><th>Player</th><th>Played</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr></thead><tbody>'+players.map(p=>{const played=reports.filter(r=>r.status==='admin_approved'&&fixtures.some(f=>f.fixture_id===r.fixture_id&&(f.home_player_id===p.player_id||f.away_player_id===p.player_id)));let w=0,d=0,l=0,pts=0,gf=0,ga=0;for(const r of played){const f=fixtures.find(z=>z.fixture_id===r.fixture_id),home=f.home_player_id===p.player_id,forG=home?r.home_score:r.away_score,against=home?r.away_score:r.home_score;gf+=forG;ga+=against;if(forG>against){w++;pts+=3}else if(forG===against){d++;pts++}else l++;}return '<tr><td>'+esc(p.username)+'</td><td>'+played.length+'</td><td>'+w+'</td><td>'+d+'</td><td>'+l+'</td><td>'+pts+'</td></tr>';}).join('')+'</tbody></table></div></details>';}).join('')+'</section>'}
 function arenaCountdownMarkup(deadline){
@@ -704,7 +699,7 @@ async function runAuthForm(form,progress,operation){
 $('#notificationTrigger').addEventListener('click',()=>{const p=$('#notificationPanel'),open=p.hidden;p.hidden=!open;$('#notificationTrigger').setAttribute('aria-expanded',String(open));});
 $('#notificationPanel').addEventListener('click',e=>{const t=e.target.closest('[data-notification-tab]');if(t){tab=t.dataset.notificationTab;$('#notificationPanel').hidden=true;render();}});
 document.addEventListener('click',e=>{if(!e.target.closest('#notificationWrap')){const p=$('#notificationPanel');if(p)p.hidden=true;}});
-$('#nav').addEventListener('click',e=>{let b=e.target.closest('button[data-tab]');if(b){let next=b.dataset.tab;if(!session&&(!guestAccess||!['table','fixtures','profiles','tracking','announcements'].includes(next)))return;tab=next;render()}});
+$('#nav').addEventListener('click',e=>{let b=e.target.closest('button[data-tab]');if(b){let next=b.dataset.tab;if(!session&&(!guestAccess||!['table','fixtures','profiles','tracking','announcements','rules','prizes'].includes(next)))return;tab=next;render()}});
 document.addEventListener('change',e=>{if(e.target?.id==='profilePhotoInput'){profilePhotoFile=e.target.files?.[0]||null;const status=$('#profilePhotoStatus'),save=$('#saveProfilePhoto');if(status)status.textContent=profilePhotoFile?'Selected: '+profilePhotoFile.name:'Choose a JPG, PNG or WEBP image up to 5 MB.';if(save)save.disabled=!profilePhotoFile;}if(e.target?.id==='profileWallpaperInput'){profileWallpaperFile=e.target.files?.[0]||null;const save=$('#saveProfileWallpaper');if(save)save.disabled=!profileWallpaperFile;}if(e.target?.id==='accountWallpaperInput'||e.target?.id==='siteWallpaperInput'){profileWallpaperFile=e.target.files?.[0]||null;const save=$('#saveSiteWallpaper');if(save)save.disabled=!profileWallpaperFile;}if(e.target?.id==='prizeFileInput'){prizeFile=e.target.files?.[0]||null;const status=$('#prizeFileStatus'),button=$('#uploadPrizeFile');if(status)status.textContent=prizeFile?'Selected file: '+prizeFile.name+' ('+(prizeFile.size/1024/1024).toFixed(2)+' MB)':'No file selected. Choose a file from your phone.';if(button)button.disabled=!prizeFile;}
  if(['profilePhotoInput','profileWallpaperInput','accountWallpaperInput','siteWallpaperInput','prizeFileInput','rulesPdfFile'].includes(e.target?.id))window.handleArenaFileSelection(e.target);
 },true);
